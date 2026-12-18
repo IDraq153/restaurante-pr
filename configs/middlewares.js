@@ -1,6 +1,7 @@
 // configs/middlewares.js
 
 import { hasRole } from '../configs/helpers.js';
+import restaurante from './restaurante.js';
 
 /**
  * Middleware para manejar errores 404
@@ -21,6 +22,7 @@ export function notFoundHandler(req, res) {
   // Para peticiones no-API (y solo GET) renderizar vista 404
   if (req.method === 'GET') {
     return res.status(404).render('404', {
+      r: restaurante,
       title: 'Página no encontrada',
       message: 'La página que buscas no existe.'
     });
@@ -58,6 +60,7 @@ export function errorHandler(err, req, res, next) {
   
   // Para peticiones web
   res.status(statusCode).render('error', {
+    r: restaurante,
     title: 'Error',
     message: err.message || 'Ha ocurrido un error inesperado.',
     statusCode: statusCode
@@ -94,6 +97,7 @@ export function requireAuth(req, res, next) {
   
   // Para peticiones GET no-API, mostrar vista 401
   return res.status(401).render('401', {
+    r: restaurante,
     title: 'Acceso no autorizado',
     message: 'Debes iniciar sesión para acceder a esta página.',
     statusCode: 401
@@ -171,6 +175,7 @@ export function requireRole(rolePermitido) {
   // Si el rol no corresponde, error
   if (req.session.role !== rolePermitido){
     return res.status(401).render('401_RequireRol',{
+      r: restaurante,
       title: 'Acceso no autorizado',
       message: `Debes tener el rol de ${printRole}`,
       statusCode: 401,

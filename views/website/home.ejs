@@ -1,208 +1,204 @@
-<!-- views\website\home.ejs -->
-<!DOCTYPE html>
-<html lang="es">
+<% layout("layouts/website") %>
+<%
+  // r = configs/restaurante.js, estado = abierto ahora (calculado en el servidor, hora de Lima)
+  const wa = (t) => 'https://wa.me/' + r.whatsapp + '?text=' + encodeURIComponent(t);
+  const precio = (n) => 'S/' + (Number.isInteger(n) ? n : Number(n).toFixed(2));
+  const precioCarta = (n) => 'S/ ' + (Number.isInteger(n) ? n : Number(n).toFixed(2));
+  const m = r.menuDelDia;
+  const hayRedes = r.redes.facebook || r.redes.instagram || r.redes.tiktok;
+  const telVisible = r.telefono.replace('+51', '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+  // Fecha de hoy en Lima, ej. "viernes 18 de diciembre"
+  const fechaHoy = m.fecha || new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()).replace(',', '');
+  // "16:00" -> "4 pm"
+  const hora12 = (hhmm) => { const p = (hhmm || '').split(':'); const h = Number(p[0]); if (isNaN(h)) return hhmm; const mi = p[1] && p[1] !== '00' ? ':' + p[1] : ''; return ((h % 12) || 12) + mi + ' ' + (h >= 12 ? 'pm' : 'am'); };
+  let textoEstado = '';
+  if (estado && estado.abierto && estado.hoy) textoEstado = 'Abierto ahora, hasta las ' + hora12(estado.hoy.cierra);
+  else if (estado && estado.texto) textoEstado = estado.texto;
+%>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<div class="portada">
+  <!-- Columna izquierda en escritorio: identidad, foto, estado y botones -->
+  <section class="portada-info" id="inicio">
+    <div class="identidad">
+      <img src="<%= r.logo %>" alt="Logo de <%= r.nombre %>" class="identidad-logo" width="72" height="72" onerror="this.style.display='none'">
+      <h1 class="identidad-nombre"><%= r.nombre %></h1>
+    </div>
+    <p class="identidad-eslogan"><%= r.eslogan %></p>
+    <div class="foto-local">
+      <img src="<%= r.fotoPortada %>" alt="Local de <%= r.nombre %>" onerror="this.remove()">
+    </div>
+    <% if (textoEstado) { %>
+      <p class="estado <%= estado.abierto ? 'abierto' : 'cerrado' %>" role="status"><span class="punto" aria-hidden="true"></span><%= textoEstado %></p>
+    <% } %>
+    <p class="dir-corta"><%= r.direccion %></p>
+    <div class="botones-portada">
+      <a class="btn btn-wa" href="<%= wa(r.mensajes.general) %>" target="_blank" rel="noopener">
+        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp
+      </a>
+      <a class="btn btn-llamar" href="tel:<%= r.telefono %>">
+        <i class="fa-solid fa-phone" aria-hidden="true"></i> Llamar
+      </a>
+    </div>
+  </section>
 
-    <title>Campus Pide</title>
+  <!-- PIZARRA: menu del dia -->
+  <section class="portada-menu" id="menu" aria-labelledby="t-menu">
+    <div class="pizarra">
+      <h2 id="t-menu" class="pizarra-fecha">Hoy, <%= fechaHoy %></h2>
 
-    <!-- Bootstrap 5 -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
-    <!-- CSS -->
-    <link rel="stylesheet" href="/assets/css/Home/_navbarH.css">
-    <link rel="stylesheet" href="/assets/css/Home/_footerH.css">
-    <link rel="stylesheet" href="/assets/css/Home/_home.css">
-</head>
-
-<body class="home-page">
-
-    <!-- NAVBAR -->
-    <%- include('partials/Home/_navbar') %>
-
-    <!-- HERO -->
-    <section class="hero">
-        <div class="container">
-            <div class="row align-items-center">
-
-                <div class="col-lg-7">
-                    <h1>Pide antes, recoge sin hacer cola</h1>
-
-                    <p>
-                        Elige un local del campus, arma tu pedido con sus opciones
-                        y escoge la hora de recojo. Pagas en el mostrador al recibirlo.
-                    </p>
-
-                    <!-- FORMULARIO DE BÚSQUEDA REDIRIGIBLE -->
-                    <form class="search-box" id="formBuscadorHome">
-                        <input
-                            type="search"
-                            id="inputBuscadorHome"
-                            placeholder="Busca un local o producto"
-                            required
-                        >
-                        <button type="submit">Buscar</button>
-                    </form>
-
-                    <div class="hero-stats">
-                        <span><%= totalLocales %> locales en el campus</span>
-                        <span>Pagas en el mostrador al recibirlo</span>
-                    </div>
-                </div>
-
-                <div class="col-lg-5">
-                    <div class="hero-image-container">
-                        <img
-                            src="/assets/img/cafeteria-web.jpg"
-                            alt="Cafeteria"
-                            class="img-fluid"
-                        >
-                    </div>
-                </div>
-
-            </div>
+      <div class="pizarra-bloque">
+        <div class="pizarra-cab">
+          <h3 class="rotulo">Menú ejecutivo</h3>
+          <p class="etiqueta etiqueta-amarilla"><span class="visually-hidden">Precio </span><%= precio(m.ejecutivo.precio) %></p>
         </div>
-    </section>
+        <p class="pizarra-incluye"><%= m.ejecutivo.incluye %></p>
+        <div class="pizarra-listas">
+          <div>
+            <h4>Entradas</h4>
+            <ul><% m.ejecutivo.entradas.forEach(function (e) { %><li><%= e %></li><% }) %></ul>
+          </div>
+          <div>
+            <h4>Segundos</h4>
+            <ul><% m.ejecutivo.segundos.forEach(function (e) { %><li><%= e %></li><% }) %></ul>
+          </div>
+        </div>
+        <a class="btn btn-wa btn-ancho" href="<%= wa(r.mensajes.menuEjecutivo) %>" target="_blank" rel="noopener">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Pedir el menú ejecutivo
+        </a>
+      </div>
 
-    <!-- CONTENIDO PRINCIPAL -->
-    <main class="container main-content">
+      <div class="pizarra-bloque pizarra-extras">
+        <div class="pizarra-cab">
+          <h3 class="rotulo">Platos extras</h3>
+          <p class="etiqueta etiqueta-fucsia"><span class="visually-hidden">Precio </span><%= precio(m.extras.precio) %></p>
+        </div>
+        <p class="pizarra-incluye"><%= m.extras.incluye %></p>
+        <ul class="pizarra-lista-sola"><% m.extras.platos.forEach(function (e) { %><li><%= e %></li><% }) %></ul>
+        <a class="btn btn-wa btn-ancho" href="<%= wa(r.mensajes.platoExtra) %>" target="_blank" rel="noopener">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Pedir un plato extra
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
 
-        <!-- LOCALES -->
-        <section>
-            <div class="section-title">
-                <h2>Locales del campus</h2>
-                <a href="/locales">Ver todos los locales →</a>
-            </div>
+<div class="resto">
 
-            <% if (locales.length === 0) { %>
-                <p class="text-muted">Aún no hay locales disponibles en el campus.</p>
-            <% } %>
+  <!-- CARTA FIJA -->
+  <section class="bloque" id="carta" aria-labelledby="t-carta">
+    <h2 id="t-carta">Carta</h2>
+    <% r.carta.forEach(function (cat, ci) { %>
+      <div class="carta-grupo">
+        <h3 class="carta-cat"><button type="button" class="plegador" aria-expanded="true" aria-controls="carta-<%= ci %>"><span><%= cat.categoria %></span><span class="chev" aria-hidden="true"></span></button></h3>
+        <div class="plegable" id="carta-<%= ci %>" data-abierto="true"><div class="plegable-in">
+          <ul class="carta">
+            <% cat.items.forEach(function (it) { %>
+              <li><span class="carta-nombre"><%= it.nombre %></span><span class="carta-puntos" aria-hidden="true"></span><span class="carta-precio"><%= precioCarta(it.precio) %></span></li>
+            <% }) %>
+          </ul>
+        </div></div>
+      </div>
+    <% }) %>
+  </section>
 
-            <div class="row g-3">
-                <% locales.forEach(function (l) { %>
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <a href="/locales/<%= l.id %>" class="local-card-link">
-                        <div class="local-card">
-                            <div class="local-image">
-                                <img src="<%= l.imagen %>" alt="<%= l.nombre %>" class="img-fluid">
-                            </div>
-                            <div class="local-info">
-                                <div class="local-name">
-                                    <span><%= l.nombre %></span>
-                                    <span class="<%= l.abierto ? 'badge-open' : 'badge-closed' %>"><%= l.abierto ? 'Abierto' : 'Cerrado' %></span>
-                                </div>
-                                <div class="local-description">
-                                    <%= l.ubicacion %> · <%= l.horario %>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-                <% }); %>
-            </div>
-        </section>
- 
-        <!-- PASOS -->
-        <section class="steps">
-            <div class="row g-3">
+  <!-- GALERIA -->
+  <section class="bloque" id="galeria" aria-labelledby="t-fotos">
+    <h2 id="t-fotos">Nuestros platos</h2>
+    <div class="tira" tabindex="0" role="group" aria-label="Fotos de platos, desliza para ver más">
+      <% (r.galeria && r.galeria.length ? r.galeria : [{}, {}, {}, {}]).forEach(function (f) { %>
+        <div class="tira-foto">
+          <% if (f.src) { %><button type="button" class="tira-abrir" aria-haspopup="dialog" aria-label="Ver ampliada: <%= f.alt || 'Plato de ' + r.nombre %>"><img src="<%= f.src %>" alt="<%= f.alt || 'Plato de ' + r.nombre %>" loading="lazy" onerror="this.parentNode.remove()"></button><% } %>
+        </div>
+      <% }) %>
+    </div>
+  </section>
 
-                <!-- Paso 1 -->
-                <div class="col-12 col-md-4">
-                    <div class="step-card">
+  <% if (r.delivery && r.delivery.activo) { %>
+  <!-- DELIVERY -->
+  <section class="bloque" id="delivery" aria-labelledby="t-delivery">
+    <h2 id="t-delivery">Delivery</h2>
+    <dl class="datos">
+      <div><dt>Zonas</dt><dd><%= r.delivery.zonas.join(', ') %></dd></div>
+      <div><dt>Costo</dt><dd><%= r.delivery.costo %></dd></div>
+      <div><dt>Tiempo</dt><dd><%= r.delivery.tiempo %></dd></div>
+    </dl>
+  </section>
+  <% } %>
 
-                        <div class="step-number">1</div>
+  <% if ((r.opiniones && r.opiniones.length) || r.redes.resenasGoogle) { %>
+  <!-- OPINIONES -->
+  <section class="bloque" id="opiniones" aria-labelledby="t-op">
+    <h2 id="t-op">Lo que dicen nuestros clientes</h2>
+    <% (r.opiniones || []).forEach(function (o) { %>
+      <figure class="cita">
+        <blockquote><p>&ldquo;<%= o.texto %>&rdquo;</p></blockquote>
+        <figcaption><%= o.nombre %>, <%= o.estrellas %> de 5 estrellas</figcaption>
+      </figure>
+    <% }) %>
+    <% if (r.redes.resenasGoogle) { %>
+      <p><a class="btn btn-llamar" href="<%= r.redes.resenasGoogle %>" target="_blank" rel="noopener">Déjanos tu reseña en Google</a></p>
+    <% } %>
+  </section>
+  <% } %>
 
-                        <div class="step-title">
-                            Elige tu local
-                        </div>
+  <!-- UBICACION -->
+  <section class="bloque" id="ubicacion" aria-labelledby="t-ub">
+    <h2 id="t-ub">Cómo llegar</h2>
+    <p class="busca">Busca esta fachada</p>
+    <div class="foto-fachada">
+      <img src="<%= r.fotoFachada %>" alt="Fachada de <%= r.nombre %>" loading="lazy" onerror="this.remove()">
+    </div>
+    <p class="direccion"><%= r.direccion %></p>
+    <div class="mapa">
+      <iframe src="<%= r.mapaEmbedUrl %>" title="Mapa de <%= r.nombre %>" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+    </div>
+    <p><a class="btn btn-llamar" href="<%= r.mapaLink %>" target="_blank" rel="noopener"><i class="fa-solid fa-location-arrow" aria-hidden="true"></i> Cómo llegar</a></p>
+  </section>
 
-                        <div class="step-description">
-                            Revisa la carta, elige el precio y el tiempo de preparación.
-                        </div>
+  <!-- HORARIO -->
+  <section class="bloque" id="horario" aria-labelledby="t-hor">
+    <h2 id="t-hor">Horario</h2>
+    <% const dHoy = r.horario[estado.indiceHoy] || null; %>
+    <div class="horario-bloque" id="horario-bloque">
+      <% if (dHoy) { %><p class="horario-hoy"><strong>Hoy, <%= dHoy.dia.toLowerCase() %>:</strong> <%= dHoy.cerrado ? 'Cerrado' : dHoy.abre + ' a ' + dHoy.cierra %></p><% } %>
+      <button type="button" class="btn btn-llamar plegador-btn" aria-expanded="true" aria-controls="horario-panel" id="horario-btn"><span class="txt-cerrado">Ver horario de la semana</span><span class="txt-abierto">Ocultar horario</span><span class="chev" aria-hidden="true"></span></button>
+      <div class="plegable horario-plegable" id="horario-panel" data-abierto="true" data-movil-cerrado><div class="plegable-in">
+    <table class="horario">
+      <caption class="visually-hidden">Horario semanal</caption>
+      <tbody>
+        <% r.horario.forEach(function (d, i) { %>
+          <tr class="<%= i === estado.indiceHoy ? 'hoy' : '' %>">
+            <th scope="row"><%= d.dia %><% if (i === estado.indiceHoy) { %> (hoy)<% } %></th>
+            <td><%= d.cerrado ? 'Cerrado' : d.abre + ' a ' + d.cierra %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+      </div></div>
+    </div>
+    <noscript><style>.horario-plegable{grid-template-rows:1fr!important;visibility:visible!important;opacity:1!important}.plegador-btn{display:none}</style></noscript>
 
-                    </div>
-                </div>
+    <% if (hayRedes) { %>
+      <p class="redes">
+        <% if (r.redes.facebook) { %><a class="btn btn-llamar" href="<%= r.redes.facebook %>" target="_blank" rel="noopener"><i class="fa-brands fa-facebook-f" aria-hidden="true"></i> Facebook</a><% } %>
+        <% if (r.redes.instagram) { %><a class="btn btn-llamar" href="<%= r.redes.instagram %>" target="_blank" rel="noopener"><i class="fa-brands fa-instagram" aria-hidden="true"></i> Instagram</a><% } %>
+        <% if (r.redes.tiktok) { %><a class="btn btn-llamar" href="<%= r.redes.tiktok %>" target="_blank" rel="noopener"><i class="fa-brands fa-tiktok" aria-hidden="true"></i> TikTok</a><% } %>
+      </p>
+    <% } %>
+  </section>
+</div>
 
-                <!-- Paso 2 -->
-                <div class="col-12 col-md-4">
-                    <div class="step-card">
+<!-- BOTON FLOTANTE (escritorio) -->
+<a class="wa-flotante" href="<%= wa(r.mensajes.general) %>" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">
+  <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+</a>
 
-                        <div class="step-number">2</div>
-
-                        <div class="step-title">
-                            Arma tu pedido
-                        </div>
-
-                        <div class="step-description">
-                            Agrega productos con sus opciones, agregados y notas.
-                        </div>
-
-                    </div>
-                </div>
-
-                <!-- Paso 3 -->
-                <div class="col-12 col-md-4">
-                    <div class="step-card">
-
-                        <div class="step-number">3</div>
-
-                        <div class="step-title">
-                            Recoge con tu código
-                        </div>
-
-                        <div class="step-description">
-                            Dicta tu código en el mostrador y paga ahí mismo.
-                        </div>
-
-                    </div>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- CTA -->
-        <section class="cta">
-
-            <div>
-                <div class="cta-title">
-                    ¿Atiendes un local en el campus?
-                </div>
-
-                <div class="cta-text">
-                    Publica tu carta y recibe pedidos anticipados con hora de recojo.
-                </div>
-            </div>
-
-            <a href="/registrarLocal" class="btn cta-button">
-                Registrar mi local
-            </a>
-
-        </section>
-
-    </main>
-
-    <!-- FOOTER -->
-    <%- include('partials/Home/_footer') %>
-
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- BÚSQUEDA: lleva a la lista de locales filtrada -->
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const form = document.getElementById('formBuscadorHome');
-            const input = document.getElementById('inputBuscadorHome');
-
-            form.addEventListener('submit', (e) => {
-                e.preventDefault();
-                const busqueda = input.value.trim();
-                if (!busqueda) return;
-                window.location.href = `/locales?q=${encodeURIComponent(busqueda)}`;
-            });
-        });
-    </script>
-
-</body>
-</html>
+<!-- BARRA INFERIOR (celular) -->
+<div class="barra-movil">
+  <a class="btn btn-wa" href="<%= wa(r.mensajes.general) %>" target="_blank" rel="noopener">
+    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp
+  </a>
+  <a class="btn btn-llamar" href="tel:<%= r.telefono %>" aria-label="Llamar al <%= telVisible %>">
+    <i class="fa-solid fa-phone" aria-hidden="true"></i> Llamar
+  </a>
+</div>

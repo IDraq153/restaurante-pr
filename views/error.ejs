@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <% const nombreRest = (typeof r !== 'undefined' && r && r.nombre) ? r.nombre : 'Casa Madero'; %>
+  <% const waNum = (typeof r !== 'undefined' && r && r.whatsapp) ? r.whatsapp : '51924982983'; %>
+  <title>Algo falló | <%= nombreRest %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bungee&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/acceso.css">
+</head>
+<body>
+  <main class="acceso-main">
+    <div class="acceso-caja">
+      <a class="acceso-marca" href="/"><%= nombreRest %></a>
+      <p class="acceso-codigo" aria-hidden="true"><%= (typeof statusCode !== 'undefined' && statusCode) ? statusCode : 500 %></p>
+      <h1 class="acceso-titulo">La página no se pudo cargar</h1>
+      <p class="acceso-texto">Vuelve a intentarlo en un momento. Mientras tanto, puedes ver el menú de hoy o pedir por WhatsApp.</p>
+      <div class="acceso-botones">
+        <a class="btn-acceso" href="/#menu">Ver el menú de hoy</a>
+        <a class="btn-acceso btn-acceso-wa" href="https://wa.me/<%= waNum %>?text=<%= encodeURIComponent("Hola, quiero hacer un pedido") %>">Escribir por WhatsApp</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

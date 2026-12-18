@@ -1,197 +1,129 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Boton, Interruptor, Aviso, Encabezado, Desplegable, Confirmar, TextoFundido } from '../../../ui';
+import { obtenerMenuDelDia, guardarMenuDelDia } from '../../../api/menu';
+import { obtenerCarta, alternarAgotado, reponerCarta } from '../../../api/carta-local';
 import './Agotados.css';
-import { obtenerProductos, actualizarProducto, mensajeDeError } from '../../../api/carta';
-import { obtenerMiLocal, cambiarEstadoLocal } from '../../../api/locales';
-import { obtenerPedidosLocal, ESTADOS_EN_CURSO } from '../../../api/pedidos';
 
-const ESTADOS_LOCAL = [
-    { id: 'abierto',    titulo: 'Abierto',              desc: 'Recibiendo pedidos con normalidad.' },
-    { id: 'suspendido', titulo: 'Recepción suspendida', desc: 'Sigues visible en el directorio, pero no aceptas nuevos pedidos.' },
-    { id: 'cerrado',    titulo: 'Cerrado',              desc: 'Apareces como cerrado hasta que vuelvas a abrir.' },
-];
+// Lista de platos del menú de hoy: [{ grupo, clave, indice, nombre, agotado }]
+function platosDelMenu(menu) {
+  if (!menu) return [];
+  const sec = (titulo, ruta, lista) => (lista || []).map((p, i) => ({ titulo, ruta, indice: i, nombre: p.nombre, agotado: !!p.agotado }));
+  return [
+    ...sec('Entradas', ['ejecutivo', 'entradas'], menu.ejecutivo?.entradas),
+    ...sec('Segundos', ['ejecutivo', 'segundos'], menu.ejecutivo?.segundos),
+    ...sec('Platos extras', ['extras', 'platos'], menu.extras?.platos),
+  ];
+}
 
-const soles = (n) => `S/ ${Number(n).toFixed(2)}`;
+function Fila ({ nombre, agotado, onCambio }) {
+  return (
+  <li className={`ag-fila${agotado ? ' ag-fila--no' : ''}`}>
+    <span className="ag-nombre">{nombre}</span>
+    <Interruptor activo={!agotado} onCambio={onCambio} etiqueta={nombre} />
+  </li>
+);
+}
 
 export default function Agotados() {
-    const [estadoLocal, setEstadoLocal] = useState('abierto');
-    const [productos, setProductos] = useState([]);
-    const [pedidosEnCurso, setPedidosEnCurso] = useState(0);
-    const [aviso, setAviso] = useState('');
-    const [error, setError] = useState('');
-    const [cargando, setCargando] = useState(true);
+  const [menu, setMenu] = useState(null);
+  const [carta, setCarta] = useState(() => obtenerCarta());
+  const [cargando, setCargando] = useState(true);
+  const [confirmar, setConfirmar] = useState(false);
+  const [aviso, setAviso] = useState({ texto: '', tipo: 'ok' });
+  const cerrar = useCallback(() => setAviso({ texto: '', tipo: 'ok' }), []);
 
-    useEffect(() => {
-        Promise.all([obtenerMiLocal(), obtenerProductos(), obtenerPedidosLocal()])
-            .then(([local, lista, pedidos]) => {
-                setEstadoLocal(local.reception_status);
-                setProductos(lista);
-                setPedidosEnCurso(pedidos.filter((p) => ESTADOS_EN_CURSO.includes(p.status)).length);
-            })
-            .catch((e) => setError(mensajeDeError(e, 'No se pudo cargar la información del local.')))
-            .finally(() => setCargando(false));
+  useEffect(() => {
+    obtenerMenuDelDia().then((m) => setMenu(m)).catch(() => setMenu(null)).finally(() => setCargando(false));
+  }, []);
 
-        // Si el estado se cambia desde el encabezado, esta pantalla se actualiza
-        const alCambiar = (e) => setEstadoLocal(e.detail);
-        window.addEventListener('estado-local', alCambiar);
-        return () => window.removeEventListener('estado-local', alCambiar);
-    }, []);
+  const hayMenu = !!menu && platosDelMenu(menu).length > 0;
+  const delMenu = platosDelMenu(menu);
+  const productos = carta.flatMap((c) => c.productos);
+  const agotados = delMenu.filter((p) => p.agotado).length + productos.filter((p) => p.agotado).length;
 
-    const totalAgotados = useMemo(() => productos.filter((p) => !p.available).length, [productos]);
-
-    const cambiarEstado = async (id) => {
-        const anterior = estadoLocal;
-        setEstadoLocal(id);
-        setError('');
-        try {
-            await cambiarEstadoLocal(id);
-            const e = ESTADOS_LOCAL.find((x) => x.id === id);
-            setAviso(`Estado del local: ${e.titulo}. Se aplicó de inmediato.`);
-        } catch (err) {
-            setEstadoLocal(anterior);
-            setError(mensajeDeError(err, 'No se pudo cambiar el estado del local.'));
-        }
+  const alternarMenu = async (plato) => {
+    const [a, b] = plato.ruta;
+    const nuevo = {
+      ...menu,
+      [a]: { ...menu[a], [b]: menu[a][b].map((p, i) => (i === plato.indice ? { ...p, agotado: !p.agotado } : p)) },
     };
+    setMenu(nuevo);
+    try { await guardarMenuDelDia(nuevo); setAviso({ texto: 'Guardado', tipo: 'ok' }); }
+    catch (e) { setMenu(menu); setAviso({ texto: e.message, tipo: 'error' }); }
+  };
 
-    // Marca o desmarca un producto como agotado (campo available de la base)
-    const ponerDisponible = async (producto, available) => {
-        await actualizarProducto(producto.id, { available });
-        setProductos((prev) => prev.map((x) => (x.id === producto.id ? { ...x, available } : x)));
-    };
+  const alternarCarta = (id) => {
+    const r = alternarAgotado(id);
+    setCarta(r.carta);
+    setAviso(r.ok ? { texto: 'Guardado', tipo: 'ok' } : { texto: r.error, tipo: 'error' });
+  };
 
-    const alternar = async (id) => {
-        const p = productos.find((x) => x.id === id);
-        const agotar = p.available;
-        setError('');
-        try {
-            await ponerDisponible(p, !agotar);
-            setAviso(
-                agotar
-                    ? `«${p.name}» quedó marcada como agotada. Se muestra atenuada en la carta del comensal.`
-                    : `«${p.name}» vuelve a estar disponible en la carta del comensal.`
-            );
-        } catch (err) {
-            setError(mensajeDeError(err, 'No se pudo actualizar el producto.'));
-        }
-    };
+  const reponerTodo = async () => {
+    setConfirmar(false);
+    const r = reponerCarta();
+    setCarta(r.carta);
+    let ok = r.ok;
+    if (hayMenu) {
+      const limpio = { ...menu };
+      ['ejecutivo', 'extras'].forEach((k) => {
+        const g = { ...limpio[k] };
+        ['entradas', 'segundos', 'platos'].forEach((l) => { if (g[l]) g[l] = g[l].map((p) => ({ ...p, agotado: false })); });
+        limpio[k] = g;
+      });
+      try { await guardarMenuDelDia(limpio); setMenu(limpio); } catch { ok = false; }
+    }
+    setAviso(ok ? { texto: 'Todo está disponible otra vez', tipo: 'ok' } : { texto: 'No se pudo guardar. Intenta de nuevo.', tipo: 'error' });
+  };
 
-    const restablecer = async () => {
-        if (totalAgotados === 0) return;
-        setError('');
-        try {
-            for (const p of productos.filter((x) => !x.available)) await ponerDisponible(p, true);
-            setAviso('Se restablecieron todos los productos. Todos están disponibles.');
-        } catch (err) {
-            setError(mensajeDeError(err, 'No se pudieron restablecer todos los productos.'));
-        }
-    };
+  const textoResumen = agotados === 0 ? 'Todo disponible' : agotados === 1 ? '1 plato agotado' : `${agotados} platos agotados`;
 
-    return (
-        <main className="app-content">
-            <div className="agotados-container">
+  return (
+    <main className="ag-pantalla">
+      <Encabezado titulo="Agotados" frase="Toca el interruptor de lo que se acabó." />
+      <div className="ag-resumen">
+        <strong className="ag-resumen-texto" role="status"><TextoFundido>{textoResumen}</TextoFundido></strong>
+        <Desplegable abierto={agotados > 0}><Boton variante="secundario" onClick={() => setConfirmar(true)}>Reponer todo</Boton></Desplegable>
+      </div>
+      <Confirmar
+        abierto={confirmar}
+        titulo="¿Reponer todo?"
+        texto="Todos los platos del menú y de la carta pasarán a Disponible."
+        textoConfirmar="Reponer todo"
+        peligro={false}
+        onConfirmar={reponerTodo}
+        onCancelar={() => setConfirmar(false)}
+      />
+      <Aviso mensaje={aviso.texto} tipo={aviso.tipo} onCerrar={cerrar} />
 
-                <span className="text-muted-custom small">Carta &gt; Agotados del día</span>
-                <h1 className="agotados-title">Disponibilidad y estado del local</h1>
+      <h2 className="ag-grupo">Menú de hoy</h2>
+      {cargando ? <p className="ag-vacio">Cargando...</p> : !hayMenu ? (
+        <div className="ag-vacio-caja">
+          <p>Aún no publicas el menú de hoy.</p>
+          <Link to="/enterprises/menu" className="ui-btn ui-btn--principal">Publicar el menú de hoy</Link>
+        </div>
+      ) : ['Entradas', 'Segundos', 'Platos extras'].map((t) => {
+        const lista = delMenu.filter((p) => p.titulo === t);
+        return lista.length === 0 ? null : (
+          <section key={t}>
+            <h3 className="ag-sub">{t}</h3>
+            <ul className="ag-lista">
+              {lista.map((p) => <Fila key={`${t}-${p.indice}`} nombre={p.nombre} agotado={p.agotado} onCambio={() => alternarMenu(p)} />)}
+            </ul>
+          </section>
+        );
+      })}
 
-                <div className="agotados-layout">
-
-                    {/* ===== Estado del local ===== */}
-                    <section className="panel estado-panel">
-                        <h2 className="panel-title">Estado del local</h2>
-                        <p className="panel-sub">Se aplica de inmediato a lo que ve el comensal.</p>
-
-                        <div className="estado-opciones" role="radiogroup" aria-label="Estado del local">
-                            {ESTADOS_LOCAL.map((e) => (
-                                <label
-                                    key={e.id}
-                                    className={`estado-op op-${e.id} ${estadoLocal === e.id ? 'activo' : ''}`}
-                                >
-                                    <input
-                                        type="radio"
-                                        name="estado-local"
-                                        checked={estadoLocal === e.id}
-                                        onChange={() => cambiarEstado(e.id)}
-                                    />
-                                    <span className="estado-aro" aria-hidden="true" />
-                                    <span className="estado-texto">
-                                        <strong>{e.titulo}</strong>
-                                        <small>{e.desc}</small>
-                                    </span>
-                                </label>
-                            ))}
-                        </div>
-
-                        <p className="estado-nota">
-                            Tienes {pedidosEnCurso} {pedidosEnCurso === 1 ? 'pedido' : 'pedidos'} en curso. Suspender la recepción no cancela los
-                            pedidos ya aceptados.
-                        </p>
-                    </section>
-
-                    {/* ===== Agotados ===== */}
-                    <section className="agotados-col">
-                        <div className="panel agotados-panel">
-                            <header className="agotados-head">
-                                <div>
-                                    <h2 className="panel-title">Agotados del día</h2>
-                                    <p className="panel-sub">
-                                        {cargando ? 'Cargando…' : `${totalAgotados} de ${productos.length} productos marcados como agotados`}
-                                    </p>
-                                </div>
-                                <button
-                                    className="btn-restablecer"
-                                    onClick={restablecer}
-                                    disabled={totalAgotados === 0}
-                                >
-                                    Restablecer todos
-                                </button>
-                            </header>
-
-                            <div className="agotados-tabla-wrap">
-                                <table className="agotados-tabla">
-                                    <thead>
-                                        <tr>
-                                            <th>PRODUCTO</th>
-                                            <th className="col-cat">CATEGORÍA</th>
-                                            <th>PRECIO</th>
-                                            <th>AGOTADO HOY</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {productos.map((p) => (
-                                            <tr key={p.id} className={!p.available ? 'fila-agotada' : ''}>
-                                                <td>{p.name}</td>
-                                                <td className="col-cat muted">{p.category?.name || 'Sin categoría'}</td>
-                                                <td className="precio">{soles(p.price)}</td>
-                                                <td>
-                                                    <label className="toggle">
-                                                        <input
-                                                            type="checkbox"
-                                                            className="switch"
-                                                            checked={!p.available}
-                                                            onChange={() => alternar(p.id)}
-                                                            aria-label={`Marcar ${p.name} como agotado`}
-                                                        />
-                                                        <span className={!p.available ? 'toggle-si' : 'toggle-no'}>
-                                                            {!p.available ? 'Sí' : 'No'}
-                                                        </span>
-                                                    </label>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        {error && <p className="agotados-aviso text-danger" role="alert">{error}</p>}
-
-                        {aviso && (
-                            <p className="agotados-aviso" role="status">
-                                <span aria-hidden="true">✓</span> {aviso}
-                            </p>
-                        )}
-                    </section>
-                </div>
-            </div>
-        </main>
-    );
+      <h2 className="ag-grupo">Carta</h2>
+      {productos.length === 0 && <p className="ag-vacio">Tu carta está vacía.</p>}
+      {carta.filter((c) => c.productos.length).map((c) => (
+        <section key={c.id}>
+          <h3 className="ag-sub">{c.nombre}</h3>
+          <ul className="ag-lista">
+            {c.productos.map((p) => <Fila key={p.id} nombre={p.nombre} agotado={p.agotado} onCambio={() => alternarCarta(p.id)} />)}
+          </ul>
+        </section>
+      ))}
+    </main>
+  );
 }

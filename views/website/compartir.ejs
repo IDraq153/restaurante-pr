@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title><%= title %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bungee&display=swap">
+  <link rel="stylesheet" href="/assets/css/compartir.css">
+</head>
+<body>
+  <header class="barra">
+    <a href="/enterprises/menu">Volver al panel</a>
+    <a href="/">Ver la página</a>
+  </header>
+
+  <main class="contenido">
+    <h1>Menú de hoy para compartir</h1>
+    <p class="ayuda">Descarga la imagen y súbela a tu estado de WhatsApp, o compártela directo. Se arma sola con el menú de hoy.</p>
+
+    <fieldset class="formatos">
+      <legend>Formato</legend>
+      <label><input type="radio" name="formato" value="historia" checked> Estado de WhatsApp / historia (1080 x 1920)</label>
+      <label><input type="radio" name="formato" value="post"> Publicación (1080 x 1350)</label>
+    </fieldset>
+
+    <div class="acciones">
+      <button type="button" id="btn-descargar" class="principal">Descargar imagen</button>
+      <button type="button" id="btn-compartir" class="secundario" hidden>Compartir</button>
+    </div>
+    <p id="estado" class="estado" role="status" aria-live="polite"></p>
+
+    <div class="vista">
+      <canvas id="lienzo" role="img" aria-label="Menú de hoy"></canvas>
+    </div>
+  </main>
+
+  <script type="application/json" id="datos-menu"><%- datosJson %></script>
+  <script src="/assets/js/compartir-menu.js"></script>
+</body>
+</html>

@@ -1,134 +1,31 @@
-<!-- views/partials/_navbar.ejs -->
-
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm sticky-top">
-
-  <div class="container">
-
-    <!-- Brand -->
-    <a
-      class="navbar-brand fw-bold d-flex align-items-center"
-      href="/">
-
-      <span
-        class="bg-success rounded-3 d-flex align-items-center justify-content-center me-2"
-        style="width: 38px; height: 38px;">
-
-        <i class="fa-solid fa-graduation-cap text-white"></i>
-
-      </span>
-
-      <span>
-        Práctica <span class="text-success">Lima</span>
-      </span>
-
+<%
+  const R = (typeof r !== 'undefined' && r) ? r : { nombre: 'Restaurante', logo: '', telefono: '', whatsapp: '', mensajes: { general: '' } };
+  const waLink = R.whatsapp ? 'https://wa.me/' + R.whatsapp + '?text=' + encodeURIComponent(R.mensajes.general) : '#';
+%>
+<header class="barra-sup">
+  <nav class="barra-sup-in" aria-label="Navegación principal">
+    <a class="marca" href="/">
+      <img src="<%= R.logo %>" alt="" width="40" height="40" class="marca-logo" onerror="this.style.display='none'">
+      <span class="marca-nombre"><%= R.nombre %></span>
     </a>
-
-
-    <!-- Mobile button -->
-    <button
-      class="navbar-toggler border-0"
-      type="button"
-      data-bs-toggle="collapse"
-      data-bs-target="#navbarContent"
-      aria-controls="navbarContent"
-      aria-expanded="false"
-      aria-label="Abrir menú">
-
-      <span class="navbar-toggler-icon"></span>
-
-    </button>
-
-
-    <!-- Navbar content -->
-    <div
-      class="collapse navbar-collapse"
-      id="navbarContent">
-
-      <!-- Main navigation -->
-      <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
-
-        <!-- Inicio -->
-        <li class="nav-item">
-          <a
-            class="nav-link px-3"
-            href="/">
-
-            <i class="fa-solid fa-house me-1"></i>
-            Inicio
-
-          </a>
-        </li>
-
-
-        <!-- Ofertas laborales -->
-        <li class="nav-item">
-          <a
-            class="nav-link px-3"
-            href="/convocatorias">
-
-            <i class="fa-solid fa-briefcase me-1"></i>
-            Ofertas laborales
-
-          </a>
-        </li>
-
-
-        <!-- Empresas -->
-        <li class="nav-item">
-          <a
-            class="nav-link px-3"
-            href="/empresas">
-
-            <i class="fa-solid fa-building me-1"></i>
-            Empresas
-
-          </a>
-        </li>
-
-
-        <!-- Cómo funciona -->
-        <li class="nav-item">
-          <a
-            class="nav-link px-3"
-            href="/como-funciona">
-
-            <i class="fa-solid fa-circle-question me-1"></i>
-            Cómo funciona
-
-          </a>
-        </li>
-
-      </ul>
-
-
-      <!-- Authentication -->
-      <div class="d-flex flex-column flex-lg-row gap-2">
-
-        <!-- Iniciar sesión -->
-        <a
-          href="/login"
-          class="btn btn-outline-light px-3">
-
-          <i class="fa-solid fa-right-to-bracket me-1"></i>
-          Iniciar sesión
-
-        </a>
-
-
-        <!-- Registrarse -->
-        <a
-          href="/register"
-          class="btn btn-success px-3">
-
-          <i class="fa-solid fa-user-plus me-1"></i>
-          Crear cuenta
-
-        </a>
-
-      </div>
-
-    </div>
-
-  </div>
-
-</nav>
+    <ul class="enlaces" id="enlaces">
+      <li><a href="/#menu">Menú</a></li>
+      <li><a href="/#carta">Carta</a></li>
+      <li><a href="/#ubicacion">Ubicación</a></li>
+      <li><a href="/#horario">Horario</a></li>
+      <li><a class="btn btn-wa btn-chico" href="<%= waLink %>" target="_blank" rel="noopener">Escribir por WhatsApp</a></li>
+    </ul>
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-movil" aria-label="Menú de secciones"><span class="nav-barras" aria-hidden="true"></span></button>
+    <% if (R.telefono) { %>
+    <a class="tel-icono" href="tel:<%= R.telefono %>" aria-label="Llamar por teléfono"><i class="fa-solid fa-phone" aria-hidden="true"></i></a>
+    <% } %>
+  </nav>
+  <div class="nav-movil plegable" id="nav-movil" data-abierto="false"><div class="plegable-in">
+    <ul class="nav-movil-lista">
+      <li><a href="/#menu">Menú</a></li>
+      <li><a href="/#carta">Carta</a></li>
+      <li><a href="/#ubicacion">Ubicación</a></li>
+      <li><a href="/#horario">Horario</a></li>
+    </ul>
+  </div></div>
+</header>

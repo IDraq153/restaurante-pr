@@ -1,0 +1,131 @@
+:root {
+  --mov-rapido: 140ms; --mov-normal: 220ms; --mov-lento: 280ms;
+  --ease-entrar: cubic-bezier(0.2, 0, 0, 1); --ease-salir: cubic-bezier(0.4, 0, 1, 1);
+  --d4: 4px; --d6: 6px; --d12: 12px; --esc: .96;
+}
+/* Componentes compartidos del panel. Sin degradados, sin sombras. */
+.ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 10px 18px; border-radius: 6px; border: 2px solid transparent;
+  font: inherit; font-size: 1rem; font-weight: 700; line-height: 1.2; cursor: pointer; text-align: center;
+  transition: background-color var(--mov-rapido) var(--ease-entrar), border-color var(--mov-rapido) var(--ease-entrar), color var(--mov-rapido) var(--ease-entrar), opacity var(--mov-rapido) var(--ease-entrar), transform 80ms var(--ease-entrar);
+}
+.ui-btn:active:not(:disabled) { transform: scale(.97); }
+.ui-btn--principal { background: #22382E; color: #fff; border-color: #22382E; }
+.ui-btn--principal:hover:not(:disabled) { background: #162A20; border-color: #162A20; }
+.ui-btn--secundario { background: #fff; color: #1E1E1E; border-color: #1E1E1E; }
+.ui-btn--secundario:hover:not(:disabled) { background: #F5F5F2; }
+.ui-btn--peligro { background: #fff; color: #B3261E; border-color: #B3261E; }
+.ui-btn--peligro:hover:not(:disabled) { background: #FCEEEE; }
+.ui-btn--peligro-lleno { background: #B3261E; color: #fff; border-color: #B3261E; }
+.ui-btn--peligro-lleno:hover:not(:disabled) { background: #8F1D17; border-color: #8F1D17; }
+.ui-btn:disabled { opacity: .55; cursor: not-allowed; }
+.ui-btn:focus-visible, .ui-sw:focus-visible, .ui-campo-entrada:focus-visible { outline: 3px solid #FFD000; outline-offset: 2px; }
+
+.ui-campo { margin: 0 0 14px; }
+.ui-campo-etiqueta { display: block; margin-bottom: 4px; font-weight: 700; color: #1E1E1E; }
+.ui-campo-caja { display: flex; align-items: stretch; }
+.ui-campo-prefijo {
+  display: inline-flex; align-items: center; padding: 0 12px; background: #F5F5F2; color: #1E1E1E;
+  border: 1px solid #D6D6D0; border-right: 0; border-radius: 6px 0 0 6px; font-weight: 700;
+}
+.ui-campo-entrada {
+  width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; font-size: 16px; color: #1E1E1E;
+  background: #fff; border: 1px solid #8A8A84; border-radius: 6px;
+}
+.ui-campo-entrada--prefijo { border-radius: 0 6px 6px 0; }
+textarea.ui-campo-entrada { min-height: 96px; resize: vertical; }
+.ui-campo-entrada--error { border-color: #B3261E; border-width: 2px; }
+.ui-campo-ayuda { margin: 4px 0 0; color: #555; font-size: .9rem; }
+.ui-campo-error { margin: 4px 0 0; color: #B3261E; font-weight: 700; font-size: .95rem; }
+
+.ui-sw {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 10px 4px 4px;
+  background: transparent; border: 0; border-radius: 6px; font: inherit; cursor: pointer; color: #1E1E1E;
+}
+.ui-sw-pista { position: relative; width: 46px; height: 26px; border-radius: 13px; background: #8A8A84; flex-shrink: 0; transition: background-color var(--mov-normal) var(--ease-entrar); }
+.ui-sw-bola { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transform: translateX(0); transition: transform var(--mov-normal) var(--ease-entrar); }
+.ui-sw--on .ui-sw-pista { background: #22382E; }
+.ui-sw--on .ui-sw-bola { transform: translateX(20px); }
+.ui-sw-texto { font-weight: 700; min-width: 5.5em; text-align: left; }
+.ui-sw-texto { transition: color var(--mov-normal) var(--ease-entrar); }
+.ui-sw--off .ui-sw-texto { color: #B3261E; }
+
+.ui-aviso-region { min-height: 0; }
+.ui-aviso-region .ui-aviso { margin: 8px 0; }
+.ui-aviso { margin: 8px 0; padding: 10px 14px; border-radius: 6px; font-weight: 700; background: #F5F5F2; border: 1px solid #D6D6D0; color: #1E1E1E; }
+.ui-aviso--error { background: #FCEEEE; border-color: #B3261E; color: #B3261E; }
+
+.ui-enc { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; }
+.ui-enc-titulo { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; color: #1E1E1E; }
+.ui-enc-frase { margin: 2px 0 0; color: #555; }
+
+
+/* ---------- Movimiento: responde a una acción del usuario y muestra qué cambió ---------- */
+/* Desplegable / fila animada: la altura va de 0fr a 1fr (sin tocar height) */
+.ui-desp { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--mov-rapido) var(--ease-salir); }
+.ui-desp--vis { grid-template-rows: 1fr; transition: grid-template-rows var(--mov-normal) var(--ease-entrar); }
+.ui-desp-int {
+  min-height: 0; min-width: 0; overflow: hidden; opacity: 0; transform: translateY(calc(var(--d4) * -1));
+  transition: opacity var(--mov-rapido) var(--ease-salir), transform var(--mov-rapido) var(--ease-salir);
+}
+.ui-desp--vis > .ui-desp-int {
+  opacity: 1; transform: none;
+  transition: opacity var(--mov-normal) var(--ease-entrar), transform var(--mov-normal) var(--ease-entrar);
+}
+.ui-desp--plena > .ui-desp-int { overflow: visible; }
+.ui-desp--abajo > .ui-desp-int { transform: translateY(var(--d12)); }
+.ui-desp--abajo.ui-desp--vis > .ui-desp-int { transform: none; }
+.ui-item { list-style: none; }
+.ui-item-cont { padding-bottom: var(--ui-item-esp, 0); }
+
+/* Cambio de texto con fundido cruzado */
+.ui-tf { display: inline-grid; }
+.ui-tf > * { grid-area: 1 / 1; }
+.ui-tf-nuevo { animation: ui-fade-in var(--mov-normal) var(--ease-entrar) both; }
+.ui-tf-viejo { animation: ui-fade-out var(--mov-rapido) var(--ease-salir) both; pointer-events: none; }
+@keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Destello sutil sobre lo que acaba de cambiar */
+.ui-destello { animation: ui-destello 320ms var(--ease-entrar) both; }
+@keyframes ui-destello { from { background-color: rgba(255, 208, 0, .5); } to { background-color: rgba(255, 208, 0, 0); } }
+
+/* Confirmación: hoja inferior en celular, diálogo centrado en escritorio */
+.ui-conf { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center; }
+.ui-conf-fondo { position: absolute; inset: 0; background: rgba(20, 28, 24, .55); opacity: 0; transition: opacity var(--mov-rapido) var(--ease-salir); }
+.ui-conf--vis .ui-conf-fondo { opacity: 1; transition: opacity var(--mov-normal) var(--ease-entrar); }
+.ui-conf-caja {
+  position: relative; width: 100%; max-width: 520px; padding: 20px 18px 22px; background: #fff; color: #1E1E1E;
+  border-radius: 14px 14px 0 0; border-top: 4px solid #22382E;
+  transform: translateY(100%); opacity: 0;
+  transition: transform var(--mov-rapido) var(--ease-salir), opacity var(--mov-rapido) var(--ease-salir);
+}
+.ui-conf--vis .ui-conf-caja { transform: none; opacity: 1; transition: transform var(--mov-lento) var(--ease-entrar), opacity var(--mov-normal) var(--ease-entrar); }
+.ui-conf-titulo { margin: 0 0 6px; font-size: 1.3rem; font-weight: 700; line-height: 1.25; }
+.ui-conf-texto { margin: 0 0 16px; color: #333; }
+.ui-conf-botones { display: flex; flex-direction: column-reverse; gap: 8px; }
+.ui-conf-botones .ui-btn { width: 100%; }
+@media (min-width: 600px) {
+  .ui-conf { align-items: center; padding: 20px; }
+  .ui-conf-caja { border-radius: 10px; border-top-width: 1px; border: 1px solid #D6D6D0; transform: scale(var(--esc)); }
+  .ui-conf--vis .ui-conf-caja { transform: none; }
+  .ui-conf-botones { flex-direction: row; justify-content: flex-end; }
+  .ui-conf-botones .ui-btn { width: auto; min-width: 150px; }
+}
+
+/* Aparición de elementos nuevos al cambiar de contenido (check de publicar, etc.) */
+.ui-pop { animation: ui-pop var(--mov-normal) var(--ease-entrar) both; }
+@keyframes ui-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* Movimiento reducido: sin desplazamientos ni escalas; solo fundidos de 100 ms */
+@media (prefers-reduced-motion: reduce) {
+  :root { --mov-rapido: 100ms; --mov-normal: 100ms; --mov-lento: 100ms; --d4: 0px; --d6: 0px; --d12: 0px; --esc: 1; }
+  html { scroll-behavior: auto; }
+  .ui-desp, .ui-desp--vis { transition-property: none; }
+  .ui-btn:active:not(:disabled) { transform: none; }
+  .ui-sw-bola, .ui-conf-caja, .ui-conf--vis .ui-conf-caja { transition-property: opacity; }
+  .ui-conf-caja { transform: none; }
+  .ui-sw-bola { transition-property: none; }
+  .ui-pop { animation-name: ui-fade-in; }
+}

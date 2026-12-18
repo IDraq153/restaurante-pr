@@ -1,344 +1,218 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import './Perfil.css';
-import { useNavigate } from 'react-router-dom';
 import {
-    obtenerPerfilLocal, guardarPerfilLocal, agregarFotoLocal, quitarFotoLocal, cambiarLogoLocal,
-} from '../../../api/perfil';
-import { mensajeDeError } from '../../../api/carta';
+  Boton, Campo, Interruptor, Aviso, Encabezado, Desplegable, ItemAnimado, useAnimarLista,
+} from '../../../ui';
+import { obtenerLocal, guardarLocal } from '../../../api/local-datos';
+import './Perfil.css';
 
-const MAX_DESC = 240;
-const MAX_FOTOS = 6;
+// Reduce una imagen a máx. 512px y la devuelve como data URL (jpeg).
+function reducirImagen(archivo, max = 512) {
+  return new Promise((resolver, rechazar) => {
+    if (!archivo || !archivo.type.startsWith('image/')) return rechazar(new Error('Elige un archivo de imagen (foto o logo).'));
+    const url = URL.createObjectURL(archivo);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolver(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rechazar(new Error('No se pudo leer esa imagen. Prueba con otra.')); };
+    img.src = url;
+  });
+}
 
-const PERFIL_VACIO = { nombre: '', ubicacion: '', descripcion: '', correo: '', telefono: '' };
-const TIPOS_IMAGEN = ['image/png', 'image/jpeg', 'image/webp'];
-const MAX_IMAGEN = 3 * 1024 * 1024;
-
-// Perfil de la API -> formulario de la pantalla
-const perfilAFormulario = (p) => ({
-    nombre: p.commercial_name,
-    ubicacion: p.campus_location || '',
-    descripcion: p.description || '',
-    correo: p.email,
-    telefono: p.phone || '',
-});
-
-const validar = (perfil) => {
-    const e = {};
-    if (!perfil.nombre.trim()) e.nombre = 'Ingresa el nombre comercial.';
-    if (!perfil.ubicacion.trim()) e.ubicacion = 'Indica dónde está el local en el campus.';
-    const digitos = perfil.telefono.replace(/\D/g, '').length;
-    if (digitos < 7 || digitos > 14) e.telefono = 'Escribe un teléfono válido (entre 7 y 14 dígitos).';
-    return e;
+const esHttps = (v) => {
+  try { return new URL(v).protocol === 'https:'; } catch { return false; }
 };
 
-const unir = (items) =>
-    items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
+function validar(d) {
+  const e = {};
+  if (!d.nombre.trim()) e.nombre = 'Escribe el nombre del restaurante';
+  const w = d.whatsapp.replace(/\s/g, '');
+  if (!w) e.whatsapp = 'Escribe tu número de WhatsApp';
+  else if (!/^\d+$/.test(w)) e.whatsapp = 'Usa solo números, sin espacios ni guiones';
+  else if (w.length !== 9 || w[0] !== '9') e.whatsapp = 'Debe tener 9 números y empezar con 9. Ejemplo: 987654321';
+  if (d.telefono.trim() && d.telefono.replace(/[^\d]/g, '').length < 6) e.telefono = 'El teléfono parece incompleto';
+  if (!d.direccion.trim()) e.direccion = 'Escribe la dirección del local';
+  if (d.mapaLink.trim() && !esHttps(d.mapaLink.trim())) e.mapaLink = 'Pega un enlace completo que empiece con https://';
+  ['facebook', 'instagram', 'tiktok', 'resenasGoogle'].forEach((k) => {
+    const v = d.redes[k].trim();
+    if (v && !esHttps(v)) e['redes_' + k] = 'Pega un enlace completo que empiece con https://';
+  });
+  return e;
+}
+
+// La foto aparece con fundido; si cambia, la nueva entra (key por contenido).
+function Imagen({ src, vacio, alt }) {
+  return src
+    ? <img key={src.length + src.slice(-24)} className="per-img per-img--entra" src={src} alt={alt} />
+    : <div className="per-img per-img--vacia">{vacio}</div>;
+}
 
 export default function Perfil() {
-    const navigate = useNavigate();
-    const [guardado, setGuardado] = useState({ perfil: PERFIL_VACIO, logo: null, fotos: [] });
-    const [perfil, setPerfil] = useState(PERFIL_VACIO);
-    const [logo, setLogo] = useState(null);                 // lo que se muestra: url guardada o vista previa
-    const [archivoLogo, setArchivoLogo] = useState(null);   // logotipo nuevo pendiente de subir
-    const [fotos, setFotos] = useState([]);                 // { id, src, archivo? } (archivo = pendiente de subir)
-    const [errores, setErrores] = useState({});
-    const [aviso, setAviso] = useState('');
-    const [cargando, setCargando] = useState(true);
-    const [guardando, setGuardando] = useState(false);
+  const [guardado, setGuardado] = useState(() => obtenerLocal());
+  const [d, setD] = useState(() => obtenerLocal());
+  const [zona, setZona] = useState('');
+  const [intento, setIntento] = useState(false);
+  const [aviso, setAviso] = useState({ texto: '', tipo: 'ok' });
+  const { lista: chips, refLista: refChips } = useAnimarLista(d.delivery.zonas, (z) => z);
+  const [errImg, setErrImg] = useState({ logo: '', fachada: '' });
+  const inLogo = useRef(null);
+  const inFachada = useRef(null);
 
-    const inputLogo = useRef(null);
-    const inputFotos = useRef(null);
-    const siguienteId = useRef(-1); // ids negativos = fotos nuevas aún no guardadas
+  const cambios = useMemo(() => JSON.stringify(d) !== JSON.stringify(guardado), [d, guardado]);
+  const errores = useMemo(() => validar(d), [d]);
+  const ver = (k) => (intento ? errores[k] : undefined);
 
-    useEffect(() => {
-        obtenerPerfilLocal()
-            .then((p) => {
-                const formulario = perfilAFormulario(p);
-                const galeria = p.photos.map((f) => ({ id: f.id, src: f.url }));
-                setGuardado({ perfil: formulario, logo: p.logo_url, fotos: galeria });
-                setPerfil(formulario);
-                setLogo(p.logo_url);
-                setFotos(galeria);
-            })
-            .catch((e) => setAviso(mensajeDeError(e, 'No se pudo cargar el perfil.')))
-            .finally(() => setCargando(false));
-    }, []);
+  useEffect(() => {
+    if (!cambios) return undefined;
+    const f = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', f);
+    return () => window.removeEventListener('beforeunload', f);
+  }, [cambios]);
 
-    const cambios = useMemo(() => {
-        const lista = [];
-        if (perfil.nombre !== guardado.perfil.nombre) lista.push('en el nombre comercial');
-        if (perfil.ubicacion !== guardado.perfil.ubicacion) lista.push('en la ubicación');
-        if (perfil.descripcion !== guardado.perfil.descripcion) lista.push('en la descripción');
-        if (perfil.telefono !== guardado.perfil.telefono) lista.push('en el teléfono');
-        if (archivoLogo) lista.push('en el logotipo');
-        const mismasFotos =
-            fotos.length === guardado.fotos.length && fotos.every((f, i) => f.id === guardado.fotos[i].id);
-        if (!mismasFotos) lista.push('en la galería');
-        return lista;
-    }, [perfil, archivoLogo, fotos, guardado]);
+  const set = (k, v) => setD((x) => ({ ...x, [k]: v }));
+  const setRed = (k, v) => setD((x) => ({ ...x, redes: { ...x.redes, [k]: v } }));
+  const setDel = (k, v) => setD((x) => ({ ...x, delivery: { ...x.delivery, [k]: v } }));
 
-    const hayCambios = cambios.length > 0;
+  const subir = async (e, campo) => {
+    const archivo = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!archivo) return;
+    try {
+      const url = await reducirImagen(archivo);
+      set(campo, url);
+      setErrImg((x) => ({ ...x, [campo]: '' }));
+    } catch (er) {
+      setErrImg((x) => ({ ...x, [campo]: er.message }));
+    }
+  };
 
-    const editar = (campo) => (ev) => {
-        setPerfil((prev) => ({ ...prev, [campo]: ev.target.value }));
-        setErrores((prev) => ({ ...prev, [campo]: undefined }));
-        setAviso('');
-    };
+  const agregarZona = () => {
+    const z = zona.trim();
+    if (!z) return;
+    if (!d.delivery.zonas.some((x) => x.toLowerCase() === z.toLowerCase())) setDel('zonas', [...d.delivery.zonas, z]);
+    setZona('');
+  };
 
-    const imagenValida = (archivo) => {
-        if (!TIPOS_IMAGEN.includes(archivo.type) || archivo.size > MAX_IMAGEN) {
-            setAviso('Las imágenes deben ser PNG, JPG o WEBP y pesar menos de 3 MB.');
-            return false;
-        }
-        return true;
-    };
+  const guardar = () => {
+    setIntento(true);
+    if (Object.keys(errores).length) {
+      setAviso({ texto: 'Hay datos por corregir. Revisa los mensajes en rojo.', tipo: 'error' });
+      return;
+    }
+    const limpio = { ...d, whatsapp: d.whatsapp.replace(/\s/g, ''), nombre: d.nombre.trim(), direccion: d.direccion.trim() };
+    if (guardarLocal(limpio)) {
+      setD(limpio);
+      setGuardado(limpio);
+      setIntento(false);
+      setAviso({ texto: 'Cambios guardados', tipo: 'ok' });
+    } else {
+      setAviso({ texto: 'No se pudo guardar. Quizá la foto es muy pesada; prueba con otra.', tipo: 'error' });
+    }
+  };
 
-    const elegirLogo = (ev) => {
-        const archivo = ev.target.files?.[0];
-        ev.target.value = '';
-        if (!archivo || !imagenValida(archivo)) return;
+  const wa = d.whatsapp.replace(/\D/g, '');
+  const mapaUrl = d.mapaLink.trim() || (d.direccion.trim() ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.direccion.trim())}` : '');
 
-        setArchivoLogo(archivo);
-        setLogo(URL.createObjectURL(archivo));
-        setAviso('');
-    };
+  return (
+    <div className="per">
+      <Encabezado titulo="Mi local" frase="Estos datos salen en tu página para los clientes." />
 
-    const agregarFotos = (ev) => {
-        const archivos = Array.from(ev.target.files || []).filter(imagenValida);
-        ev.target.value = '';
-        const libres = MAX_FOTOS - fotos.length;
-        const nuevas = archivos.slice(0, libres).map((archivo) => ({
-            id: siguienteId.current--,
-            src: URL.createObjectURL(archivo),
-            archivo,
-        }));
-        if (nuevas.length) {
-            setFotos((prev) => [...prev, ...nuevas]);
-            setAviso('');
-        }
-    };
+      <section className="per-sec" aria-labelledby="s-basicos">
+        <h2 id="s-basicos">Datos básicos</h2>
+        <Campo etiqueta="Nombre del restaurante" value={d.nombre} onChange={(e) => set('nombre', e.target.value)} error={ver('nombre')} autoComplete="off" />
+        <Campo etiqueta="Frase corta (opcional)" ayuda="Va debajo del nombre. Ejemplo: Menú casero todos los días" value={d.eslogan} onChange={(e) => set('eslogan', e.target.value)} />
+        <div className="per-foto">
+          <p className="per-foto-t">Logo</p>
+          <Imagen src={d.logo} vacio="Sin logo" alt="Logo del restaurante" />
+          <div className="per-foto-bt">
+            <Boton variante="secundario" onClick={() => inLogo.current.click()}>{d.logo ? 'Cambiar logo' : 'Subir logo'}</Boton>
+            {d.logo && <Boton variante="peligro" onClick={() => set('logo', '')}>Quitar</Boton>}
+          </div>
+          <input ref={inLogo} type="file" accept="image/*" hidden onChange={(e) => subir(e, 'logo')} />
+          {errImg.logo && <p className="per-error" role="alert">{errImg.logo}</p>}
+        </div>
+      </section>
 
-    const quitarFoto = (id) => {
-        setFotos((prev) => prev.filter((f) => f.id !== id));
-        setAviso('');
-    };
+      <section className="per-sec" aria-labelledby="s-contacto">
+        <h2 id="s-contacto">Contacto</h2>
+        <Campo etiqueta="WhatsApp para pedidos" prefijo="+51" inputMode="numeric" autoComplete="tel-national" maxLength={11}
+          ayuda="9 números, empieza con 9" value={d.whatsapp} onChange={(e) => set('whatsapp', e.target.value.replace(/[^\d\s]/g, ''))} error={ver('whatsapp')} />
+        <Boton variante="secundario" disabled={wa.length !== 9 || wa[0] !== '9'} onClick={() => window.open(`https://wa.me/51${wa}`, '_blank', 'noopener')}>Probar WhatsApp</Boton>
+        <div className="per-sep" />
+        <Campo etiqueta="Teléfono para llamadas (opcional)" type="tel" inputMode="tel" value={d.telefono} onChange={(e) => set('telefono', e.target.value)} error={ver('telefono')} />
+      </section>
 
-    // Regresa a la vista previa del perfil (pide confirmar si hay cambios sin guardar)
-    const volver = () => {
-        if (hayCambios && !window.confirm('Tienes cambios sin guardar. ¿Salir de todos modos?')) return;
-        navigate('/enterprises/PerfilVistaPrevia');
-    };
+      <section className="per-sec" aria-labelledby="s-ubi">
+        <h2 id="s-ubi">Ubicación</h2>
+        <Campo etiqueta="Dirección" value={d.direccion} onChange={(e) => set('direccion', e.target.value)} error={ver('direccion')} autoComplete="street-address" />
+        <Campo etiqueta="Enlace de Google Maps (opcional)" ayuda="En Google Maps toca Compartir y copia el enlace" type="url" inputMode="url" value={d.mapaLink} onChange={(e) => set('mapaLink', e.target.value)} error={ver('mapaLink')} />
+        <Boton variante="secundario" disabled={!mapaUrl || !!errores.mapaLink} onClick={() => window.open(mapaUrl, '_blank', 'noopener')}>Ver en el mapa</Boton>
+        <div className="per-foto">
+          <p className="per-foto-t">Foto de la fachada (opcional)</p>
+          <Imagen src={d.fachada} vacio="Sin foto" alt="Fachada del local" />
+          <div className="per-foto-bt">
+            <Boton variante="secundario" onClick={() => inFachada.current.click()}>{d.fachada ? 'Cambiar foto' : 'Subir foto'}</Boton>
+            {d.fachada && <Boton variante="peligro" onClick={() => set('fachada', '')}>Quitar</Boton>}
+          </div>
+          <input ref={inFachada} type="file" accept="image/*" hidden onChange={(e) => subir(e, 'fachada')} />
+          {errImg.fachada && <p className="per-error" role="alert">{errImg.fachada}</p>}
+        </div>
+      </section>
 
-    const cancelar = () => {
-        setPerfil(guardado.perfil);
-        setLogo(guardado.logo);
-        setArchivoLogo(null);
-        setFotos(guardado.fotos);
-        setErrores({});
-        setAviso('');
-    };
-
-    // Guarda los datos, borra las fotos quitadas, sube las nuevas y el logotipo; luego muestra la vista previa
-    const guardar = async () => {
-        const e = validar(perfil);
-        setErrores(e);
-        if (Object.keys(e).length) return;
-
-        setGuardando(true);
-        setAviso('');
-        try {
-            await guardarPerfilLocal({
-                commercial_name: perfil.nombre,
-                campus_location: perfil.ubicacion,
-                description: perfil.descripcion,
-                phone: perfil.telefono,
-            });
-
-            const idsActuales = new Set(fotos.map((f) => f.id));
-            for (const foto of guardado.fotos) {
-                if (!idsActuales.has(foto.id)) await quitarFotoLocal(foto.id);
-            }
-            for (const foto of fotos) {
-                if (foto.archivo) await agregarFotoLocal(foto.archivo);
-            }
-            if (archivoLogo) await cambiarLogoLocal(archivoLogo);
-
-            navigate('/enterprises/PerfilVistaPrevia');
-        } catch (err) {
-            setAviso(mensajeDeError(err, err.message || 'No se pudo guardar el perfil.'));
-            setGuardando(false);
-        }
-    };
-
-    return (
-        <main className="app-content">
-            <div className="perfil-container">
-                <span className="text-muted-custom small">Local &gt; Perfil del local &gt; Editar</span>
-                <div className="perfil-cabecera">
-                    <h1 className="perfil-title">Editar perfil del local</h1>
-                    <button type="button" className="btn-volver" onClick={volver}>
-                        ← Volver al perfil
-                    </button>
-                </div>
-
-                <section className="perfil-panel">
-                    <div className="perfil-grid">
-                        {/* ===== Columna de datos ===== */}
-                        <div className="perfil-datos">
-                            <div className="perfil-fila-2">
-                                <div>
-                                    <label className="perfil-label" htmlFor="pf-nombre">Nombre comercial</label>
-                                    <input
-                                        id="pf-nombre"
-                                        type="text"
-                                        className={`form-control perfil-input ${errores.nombre ? 'is-invalid' : ''}`}
-                                        value={perfil.nombre}
-                                        onChange={editar('nombre')}
-                                    />
-                                    {errores.nombre && <div className="invalid-feedback">{errores.nombre}</div>}
-                                </div>
-                                <div>
-                                    <label className="perfil-label" htmlFor="pf-ubicacion">Ubicación en el campus</label>
-                                    <input
-                                        id="pf-ubicacion"
-                                        type="text"
-                                        className={`form-control perfil-input ${errores.ubicacion ? 'is-invalid' : ''}`}
-                                        value={perfil.ubicacion}
-                                        onChange={editar('ubicacion')}
-                                    />
-                                    {errores.ubicacion && <div className="invalid-feedback">{errores.ubicacion}</div>}
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="perfil-label" htmlFor="pf-desc">Descripción</label>
-                                <textarea
-                                    id="pf-desc"
-                                    rows={4}
-                                    maxLength={MAX_DESC}
-                                    className="form-control perfil-input perfil-textarea"
-                                    value={perfil.descripcion}
-                                    onChange={editar('descripcion')}
-                                />
-                                <p className="perfil-contador">
-                                    Máximo {MAX_DESC} caracteres. Van {perfil.descripcion.length}.
-                                </p>
-                            </div>
-
-                            <div className="perfil-fila-2">
-                                <div>
-                                    <label className="perfil-label" htmlFor="pf-correo">Correo de contacto</label>
-                                    <input
-                                        id="pf-correo"
-                                        type="email"
-                                        className="form-control perfil-input"
-                                        value={perfil.correo}
-                                        readOnly
-                                        title="Es el correo con el que inicias sesión"
-                                    />
-                                    {errores.correo && <div className="invalid-feedback">{errores.correo}</div>}
-                                </div>
-                                <div>
-                                    <label className="perfil-label" htmlFor="pf-tel">Teléfono</label>
-                                    <input
-                                        id="pf-tel"
-                                        type="tel"
-                                        className={`form-control perfil-input ${errores.telefono ? 'is-invalid' : ''}`}
-                                        value={perfil.telefono}
-                                        onChange={editar('telefono')}
-                                    />
-                                    {errores.telefono && <div className="invalid-feedback">{errores.telefono}</div>}
-                                </div>
-                            </div>
-
-                            <div>
-                                <span className="perfil-label">Fotografías del local</span>
-                                <div className="perfil-galeria">
-                                    {fotos.map((f, i) => (
-                                        <div key={f.id} className="foto-item">
-                                            {f.src ? (
-                                                <img src={f.src} alt={`Fotografía ${i + 1} del local`} />
-                                            ) : (
-                                                <span className="placeholder-rayado" aria-hidden="true" />
-                                            )}
-                                            <button
-                                                type="button"
-                                                className="foto-quitar"
-                                                onClick={() => quitarFoto(f.id)}
-                                                aria-label={`Quitar fotografía ${i + 1}`}
-                                            >
-                                                ×
-                                            </button>
-                                        </div>
-                                    ))}
-                                    {fotos.length < MAX_FOTOS && (
-                                        <button
-                                            type="button"
-                                            className="foto-agregar"
-                                            onClick={() => inputFotos.current?.click()}
-                                            aria-label="Agregar fotografías"
-                                        >
-                                            +
-                                        </button>
-                                    )}
-                                    <input
-                                        ref={inputFotos}
-                                        type="file"
-                                        accept="image/png,image/jpeg,image/webp"
-                                        multiple
-                                        hidden
-                                        onChange={agregarFotos}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* ===== Columna del logotipo ===== */}
-                        <aside className="perfil-logo-col">
-                            <span className="perfil-label">Logotipo</span>
-                            <div className="logo-caja">
-                                {logo ? (
-                                    <img src={logo} alt="Logotipo del local" />
-                                ) : (
-                                    <>
-                                        <span className="placeholder-rayado" aria-hidden="true" />
-                                        <span className="logo-texto">logotipo 1:1</span>
-                                    </>
-                                )}
-                            </div>
-                            <button
-                                type="button"
-                                className="btn-logo"
-                                onClick={() => inputLogo.current?.click()}
-                            >
-                                Cambiar logotipo
-                            </button>
-                            <input ref={inputLogo} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={elegirLogo} />
-
-                            {hayCambios && (
-                                <p className="perfil-sin-guardar" role="status">
-                                    Tienes cambios sin guardar {unir(cambios)}.
-                                </p>
-                            )}
-                        </aside>
-                    </div>
-
-                    <div className="perfil-acciones">
-                        <button type="button" className="btn-cancelar" onClick={cancelar} disabled={!hayCambios || guardando}>
-                            Cancelar
-                        </button>
-                        <button type="button" className="btn-guardar" onClick={guardar} disabled={!hayCambios || guardando || cargando}>
-                            {guardando ? 'Guardando...' : 'Guardar cambios'}
-                        </button>
-                    </div>
-                </section>
-
-                {aviso && (
-                    <p className="perfil-aviso" role="status">
-                        <span aria-hidden="true">✓</span> {aviso}
-                    </p>
-                )}
+      <section className="per-sec" aria-labelledby="s-del">
+        <h2 id="s-del">Delivery</h2>
+        <Interruptor activo={d.delivery.activo} onCambio={(v) => setDel('activo', v)} textoActivo="Hago delivery" textoInactivo="No hago delivery" etiqueta="Delivery" />
+        <Desplegable abierto={d.delivery.activo}>
+          <div className="per-del">
+            <p className="per-foto-t">Zonas donde llegas</p>
+            <Desplegable abierto={d.delivery.zonas.length === 0}>
+              <p className="per-ayuda">Aún no agregaste zonas.</p>
+            </Desplegable>
+            <ul className="per-chips" ref={refChips}>
+              {chips.map(({ item: z, key, nuevo, saliendo }) => (
+                <ItemAnimado key={key} clave={key} nuevo={nuevo} saliendo={saliendo} as="li" className="per-chip-caja">
+                  <span className="per-chip">
+                    <span>{z}</span>
+                    <button type="button" aria-label={`Quitar ${z}`} onClick={() => setDel('zonas', d.delivery.zonas.filter((x) => x !== z))}>Quitar</button>
+                  </span>
+                </ItemAnimado>
+              ))}
+            </ul>
+            <div className="per-zona">
+              <Campo etiqueta="Nueva zona" value={zona} onChange={(e) => setZona(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); agregarZona(); } }} placeholder="Ejemplo: Lince" />
+              <Boton variante="secundario" onClick={agregarZona} disabled={!zona.trim()}>Agregar zona</Boton>
             </div>
-        </main>
-    );
+            <Campo etiqueta="Costo del delivery" ayuda="Ejemplo: Desde S/ 3" value={d.delivery.costo} onChange={(e) => setDel('costo', e.target.value)} />
+            <Campo etiqueta="Tiempo de entrega" ayuda="Ejemplo: 30 a 45 min" value={d.delivery.tiempo} onChange={(e) => setDel('tiempo', e.target.value)} />
+          </div>
+        </Desplegable>
+      </section>
+
+      <section className="per-sec" aria-labelledby="s-redes">
+        <h2 id="s-redes">Redes</h2>
+        <p className="per-ayuda">Pega el enlace completo. Si lo dejas vacío, no se muestra.</p>
+        {[['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['resenasGoogle', 'Enlace para reseñas de Google']].map(([k, n]) => (
+          <Campo key={k} etiqueta={n} type="url" inputMode="url" placeholder="https://" value={d.redes[k]} onChange={(e) => setRed(k, e.target.value)} error={ver('redes_' + k)} />
+        ))}
+      </section>
+
+      <div className="per-barra">
+        <Aviso mensaje={aviso.texto} tipo={aviso.tipo} onCerrar={() => setAviso({ texto: '', tipo: 'ok' })} />
+        <Desplegable abierto={cambios} variante="abajo">
+          <div className="per-barra-in">
+            <Boton onClick={guardar} className="per-guardar">Guardar cambios</Boton>
+          </div>
+        </Desplegable>
+      </div>
+    </div>
+  );
 }

@@ -1,0 +1,31 @@
+.pn-cab { height: 52px; background: #22382E; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; }
+.pn-cab-titulo { font-weight: 700; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-ver { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: #fff; font-weight: 700; text-decoration: underline; border-radius: 6px; }
+.pn-ver:focus-visible { outline: 3px solid #FFD000; outline-offset: 0; }
+.pn-item:focus-visible { outline: 3px solid #FFD000; outline-offset: -3px; }
+
+/* Celular: barra inferior fija */
+.pn-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; height: 64px;
+  display: flex; background: #fff; border-top: 1px solid #D6D6D0;
+}
+.pn-ind { position: absolute; top: 0; left: 0; z-index: 0; background: #FFD000; pointer-events: none; opacity: 0; }
+.pn-ind--listo { transition: transform var(--mov-normal) var(--ease-entrar), opacity var(--mov-rapido) var(--ease-entrar); will-change: transform; }
+.pn-item {
+  position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 4px 2px; color: #1E1E1E; text-decoration: none; font-size: .75rem; font-weight: 700; line-height: 1.1; text-align: center;
+}
+.pn-item--activo { color: #1E1E1E; }
+.pn-txt { max-width: 100%; overflow-wrap: anywhere; }
+.pn-item--activo .pn-txt { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Escritorio: menú lateral */
+@media (min-width: 900px) {
+  .pn-nav {
+    position: relative; width: 220px; height: auto; flex-shrink: 0; flex-direction: column; gap: 4px;
+    padding: 14px 10px; background: #F5F5F2; border-top: 0; border-right: 1px solid #D6D6D0; overflow-y: auto;
+  }
+  .pn-item { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 8px 12px; font-size: 1rem; border-radius: 6px; text-align: left; }
+  .pn-ind { border-radius: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .pn-ind--listo { transition: opacity var(--mov-rapido) linear; } }

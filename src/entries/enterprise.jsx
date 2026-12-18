@@ -1,68 +1,66 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
-// 1. Estructura (Partials)
-import Cabecera from '../partials/ControlPanel/HeaderPanel/HeaderPanel';
-import Footer from '../partials/ControlPanel/FooterPanel/FooterPanel';
-import SideBar from '../partials/ControlPanel/SideBarPanel/SideBarPanel';
-//Partials no fue ordenado en su carpeta propia de ControlPanel/Enterprise/* por el momento
+// 1. Estructura (panel reducido: cabecera + menú lateral / barra inferior en celular)
+import PanelNav, { PanelCabecera } from '../partials/PanelNav';
+import ErrorBoundary from '../partials/ErrorBoundary';
+import '../ui/ui.css';
 
 // 2. Vistas (Pages)
-import Bandeja from '../pages/PagesEnterprise/Bandeja/Bandeja';
-import ResumenDia from '../pages/PagesEnterprise/ResumenDia/ResumenDia';
-import Entrega from '../pages/PagesEnterprise/Entrega/Entrega';
-import OpcionesAgregados from '../pages/PagesEnterprise/OpcionesAgregados/OpcionesAgregados';
-import Agotados from '../pages/PagesEnterprise/Agotados/Agotados';
-import Perfil from '../pages/PagesEnterprise/Perfil/Perfil';
-import PerfilVistaPrevia from '../pages/PagesEnterprise/Perfil/PerfilVistaPrevia';
-import Horario from '../pages/PagesEnterprise/Horario/Horario';
+import MenuDelDia from '../pages/PagesEnterprise/MenuDelDia/MenuDelDia';
 import Micarta from '../pages/PagesEnterprise/Micarta/Micarta';
 import NuevoProducto from '../pages/PagesEnterprise/Micarta/NuevoProducto';
-import Resenas from '../pages/PagesEnterprise/Resenas/Resenas';
-// import Agotados from '../pages/PagesEnterprise/Agotados';
+import Agotados from '../pages/PagesEnterprise/Agotados/Agotados';
+import Horario from '../pages/PagesEnterprise/Horario/Horario';
+import Perfil from '../pages/PagesEnterprise/Perfil/Perfil';
+
+// NOTA: estas páginas del marketplace anterior YA NO están en el router, pero sus
+// archivos se conservan para cuando se agreguen los pedidos en línea:
+//   Bandeja, ResumenDia, Entrega, OpcionesAgregados, Resenas, Perfil/PerfilVistaPrevia
+// (en src/pages/PagesEnterprise/). Para reactivarlas: importarlas aquí, añadir su
+// <Route> y su enlace en src/partials/PanelNav.jsx y su ruta en admin/configs/routes.js.
 
 // 3. CSS base
 import './enterprise.css';
 import './enterprise-ui.css';
 
+// Cada ruta entra con un fundido corto; la barra de navegación no se anima.
+function Pantallas() {
+  const { pathname } = useLocation();
+  return (
+    <div className="app-ruta">
+      <ErrorBoundary key={pathname}>
+        <div className="app-pantalla" key={pathname}>
+          <Routes>
+            <Route path="/enterprises" element={<Navigate to="/enterprises/menu" replace />} />
+            <Route path="/enterprises/menu" element={<MenuDelDia />} />
+            <Route path="/enterprises/Micarta" element={<Micarta />} />
+            <Route path="/enterprises/NuevoProducto" element={<NuevoProducto />} />
+            <Route path="/enterprises/agotados" element={<Agotados />} />
+            <Route path="/enterprises/horario" element={<Horario />} />
+            <Route path="/enterprises/perfil" element={<Perfil />} />
+            <Route path="*" element={<Navigate to="/enterprises/menu" replace />} />
+          </Routes>
+        </div>
+      </ErrorBoundary>
+    </div>
+  );
+}
+
 function EnterpriseApp() {
   return (
     <BrowserRouter>
       <div className="app">
-
         <header className="app-header">
-          <Cabecera />
+          <PanelCabecera />
         </header>
 
         <div className="app-body">
+          <PanelNav />
 
-          <aside className="app-sidebar">
-            <SideBar />
-          </aside>
-
-          <Routes>
-            <Route path="/enterprises" element={<Navigate to="/enterprises/bandeja" replace />} />
-            <Route path="/enterprises/bandeja" element={<Bandeja />} />
-            <Route path="/enterprises/resumenDia" element={<ResumenDia />} />
-            <Route path="/enterprises/entrega" element={<Entrega />} />
-            <Route path="/enterprises/opcionesAgregados" element={<OpcionesAgregados />} />
-            <Route path="/enterprises/agotados" element={<Agotados />} />
-            <Route path="/enterprises/perfil" element={<Perfil />} />
-            <Route path="/enterprises/PerfilVistaPrevia" element={<PerfilVistaPrevia />} />
-            <Route path="/enterprises/horario" element={<Horario />} />
-            <Route path="/enterprises/Micarta" element={<Micarta />} />
-            <Route path="/enterprises/NuevoProducto" element={<NuevoProducto />} />
-            <Route path="/enterprises/Resenas" element={<Resenas />} />
-            {/* <Route path="/enterprises/agotados" element={<Agotados />} /> */}
-          </Routes>
-
+          <Pantallas />
         </div>
-
-        <footer className="app-footer">
-          <Footer />
-        </footer>
-
       </div>
     </BrowserRouter>
   );

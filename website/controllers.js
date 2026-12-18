@@ -1,148 +1,77 @@
 // website/controllers.js
 import { authenticate } from '../admin/services/auth_services.js';
-import { fetchAllActive, fetchActiveById } from '../admin/services/stores_services.js';
-import { fetchByStore } from '../admin/services/products_services.js';
-import { fetchStoreReviews } from '../admin/services/reviews_services.js';
-import storeProfileRepository from '../admin/repositories/store_profile_repository.js';
-import { nowInLima, isoWeekday } from '../admin/services/lima_time.js';
+import restaurante from '../configs/restaurante.js';
 
-// ---- Datos reales de los locales para las páginas públicas ----
-const IMAGEN_DEFECTO = '/assets/img/cafeteria-web.jpg';
-const IMAGEN_POR_ID = {
-  1: '/assets/img/cafeteriaCentral.png',
-  2: '/assets/img/sangucheria.png',
-  3: '/assets/img/cafeBiblioteca.png',
-  4: '/assets/img/jugueria.png',
-  5: '/assets/img/cafeteria-web.jpg'
+const ZONA = 'America/Lima';
+const HORA_DIA = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+
+// Convierte "HH:MM" a minutos desde medianoche (null si no es válido)
+const aMinutos = (hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
-// Respaldo por nombre: los IDs cambian según el orden en que se crearon los locales
-const IMAGEN_POR_NOMBRE = {
-  'Café de Biblioteca': '/assets/img/cafeBiblioteca.png',
-  'Local de prueba': '/assets/img/sangucheria.png'
+
+// Hora actual de Lima: índice de día (0 = lunes) y minutos desde medianoche
+const ahoraLima = () => {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: ZONA, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+  }).formatToParts(new Date());
+  const get = (t) => partes.find((p) => p.type === t)?.value;
+  return {
+    dia: HORA_DIA[get('weekday')] ?? 0,
+    minutos: (Number(get('hour')) % 24) * 60 + Number(get('minute'))
+  };
 };
-const NOMBRE_DIA = { 1: 'lunes', 2: 'martes', 3: 'miércoles', 4: 'jueves', 5: 'viernes', 6: 'sábado', 7: 'domingo' };
-// Máximo de calificaciones que se cargan en la ventana flotante del detalle (las más recientes)
-const MAX_CALIFICACIONES_PUBLICAS = 30;
 
-// Horario de hoy (hora de Lima) o cuándo abre de nuevo
-const textoHorario = (store) => {
-  const hoy = store.schedule.find((d) => d.day_of_week === isoWeekday(nowInLima().date));
+// Calcula en el servidor si está abierto ahora y el texto del estado
+export function estadoAbierto(horario = []) {
+  const { dia, minutos } = ahoraLima();
+  const hoy = horario[dia];
+  const abre = hoy && !hoy.cerrado ? aMinutos(hoy.abre) : null;
+  const cierra = hoy && !hoy.cerrado ? aMinutos(hoy.cierra) : null;
+  const abierto = abre !== null && cierra !== null && minutos >= abre && minutos < cierra;
 
-  if (hoy && !hoy.is_closed) {
-    return `${hoy.open_time} a ${hoy.close_time}`;
+  let texto;
+  if (abierto) {
+    texto = `Abierto ahora, hasta las ${hoy.cierra}`;
+  } else if (abre !== null && minutos < abre) {
+    texto = `Cerrado. Abre hoy a las ${hoy.abre}`;
+  } else {
+    texto = 'Cerrado';
+    for (let i = 1; i <= 7; i += 1) {
+      const d = horario[(dia + i) % 7];
+      if (d && !d.cerrado && aMinutos(d.abre) !== null) {
+        texto = `Cerrado. Abre ${i === 1 ? 'mañana' : `el ${d.dia.toLowerCase()}`} a las ${d.abre}`;
+        break;
+      }
+    }
   }
-  if (store.next_open) {
-    const { days_ahead, day_of_week, time } = store.next_open;
-    return days_ahead === 0 ? `abre ${time}` : `abre el ${NOMBRE_DIA[day_of_week]} ${time}`;
-  }
-  return 'Sin horario';
-};
+  return { abierto, texto, indiceHoy: dia, hoy: hoy || null };
+}
 
-const localParaVista = (store) => ({
-  id: store.id,
-  nombre: store.commercial_name,
-  imagen: store.logo_url || IMAGEN_POR_NOMBRE[store.commercial_name] || IMAGEN_POR_ID[store.id] || IMAGEN_DEFECTO,
-  abierto: Boolean(store.open_now),
-  ubicacion: store.campus_location || store.campus,
-  campus: store.campus,
-  horario: textoHorario(store),
-  descripcion: store.description || 'Este local aún no agregó una descripción.',
-  calificacion: store.rating_average,
-  totalCalificaciones: store.rating_count
-});
-
-const cargarLocales = async () => (await fetchAllActive()).map(localParaVista);
-
-export async function home(req, res) {
-  let locales = [];
+// Portada pública: no depende de la base de datos, nunca se cae por ella
+export function home(req, res) {
+  let estado;
   try {
-    locales = await cargarLocales();
+    estado = estadoAbierto(restaurante.horario);
   } catch (error) {
-    console.error('Error al cargar los locales del home:', error);
+    console.error('Error al calcular el horario:', error);
+    estado = { abierto: false, texto: '', indiceHoy: -1, hoy: null };
   }
 
   return res.render('website/home', {
-    title: 'Crear cuenta :)',
+    title: restaurante.seo.titulo,
     currentPage: 'home',
-    log_in_out: esta_logeado(req),
-    locales: locales.slice(0, 4),
-    totalLocales: locales.length,
-    description:
-      'Esta es una aplicación de ejemplo creada con Node.js, Express y EJS.'
+    r: restaurante,
+    estado
   });
 }
 
 export function login(req, res) { 
   res.render('website/login', {
     title: 'Login',
+    r: restaurante,
     log_in_out: esta_logeado(req),
-  });
-}
-
-export function registrarLocal(req, res) { 
-  return res.render('website/registrarLocal', {
-    title: 'registrarLocal',
-    log_in_out: esta_logeado(req),
-  });
-}
-
-export function comoFunciona(req, res) { 
-  return res.render('website/comoFunciona', {
-    title: 'comoFunciona',
-    log_in_out: esta_logeado(req),
-  });
-}
-export async function locales(req, res) {
-  let lista = [];
-  try {
-    // Los nombres de los productos permiten buscar un local por lo que vende
-    lista = await Promise.all((await cargarLocales()).map(async (local) => ({
-      ...local,
-      productos: (await fetchByStore(local.id)).map((p) => p.name).join(' ')
-    })));
-  } catch (error) {
-    console.error('Error al cargar los locales:', error);
-  }
-
-  res.render('website/locales', {
-    title: 'locales',
-    log_in_out: esta_logeado(req),
-    locales: lista
-  });
-}
-
-export async function detalleLocal(req, res) {
-  const localId = parseInt(req.params.id, 10);
-
-  try {
-    const store = Number.isInteger(localId) ? await fetchActiveById(localId) : null;
-    if (!store) return res.redirect('/locales');
-
-    const localData = localParaVista(store);
-
-    // La primera foto del perfil, si el local subió alguna, reemplaza la imagen por defecto
-    const perfil = await storeProfileRepository.findProfile(store.id);
-    const foto = perfil?.photos?.[0]?.url;
-    if (foto) localData.imagen = foto;
-
-    // Solo las más recientes, para que la página no crezca sin límite
-    const { summary, reviews } = await fetchStoreReviews(store.id);
-
-    return res.render('website/local', {
-      title: 'Detalle del Local',
-      localId: store.id,
-      localData,
-      calificaciones: { summary, reviews: reviews.slice(0, MAX_CALIFICACIONES_PUBLICAS) },
-      log_in_out: esta_logeado(req)
-    });
-  } catch (error) {
-    console.error('Error al cargar el detalle del local:', error);
-    return res.redirect('/locales');
-  }
-}
-export function register(req, res) { 
-  res.render('website/register', {
-    title: 'register',
   });
 }
 
@@ -167,6 +96,7 @@ export async function ingresar(req, res) {
   const renderError = (mensaje) =>
     res.render('website/login', {
       title: 'Login',
+      r: restaurante,
       mensaje,
       error: mensaje,
       correoIngresado: correo,
@@ -183,29 +113,28 @@ export async function ingresar(req, res) {
 
   if (!resultado.ok) {
     if (resultado.reason === 'ACCOUNT_PENDING') {
-      return renderError('Tu solicitud de registro aún está en revisión. Te avisaremos cuando sea aprobada.');
+      return renderError('Esta cuenta aún no está activa. Pide al administrador que la active.');
     }
     if (resultado.reason === 'ACCOUNT_REJECTED') {
-      return renderError('Tu solicitud de registro fue observada. Comunícate con la administración del campus.');
+      return renderError('Esta cuenta no tiene acceso al panel. Pide al administrador que la revise.');
     }
     if (resultado.reason === 'ACCOUNT_BLOCKED') {
-      return renderError('Tu cuenta está bloqueada o suspendida.');
+      return renderError('Esta cuenta está bloqueada. Pide al administrador que la desbloquee.');
     }
-    return renderError('Correo o contraseña incorrectos. Te quedan 4 intentos.');
+    return renderError('Correo o contraseña incorrectos. Revísalos e intenta de nuevo.');
   }
 
   const { user } = resultado;
+  // Solo el personal del restaurante entra al panel; las cuentas de la plantilla anterior (owner, comensal) no
+  if (user.role !== 'enterprises') {
+    return renderError('Esta cuenta no tiene acceso al panel del restaurante.');
+  }
   req.session.correo = user.email;
   req.session.role = user.role;
   req.session.user = user;
 
   return req.session.save(() => {
-    if (user.role === 'enterprises') return res.redirect('/enterprises');
-    if (user.role === 'owner') return res.redirect('/owner');
-    if (user.role === 'comensal' || user.role === 'comensales') {
-      return res.redirect('/comensales');
-    }
-    return res.redirect('/');
+    return res.redirect('/enterprises');
   });
 }
 function esta_logeado(req) {
@@ -219,7 +148,7 @@ function esta_logeado(req) {
 }
 
 export const RecuperarContrasena = (req, res) => {
-  res.render('website/RecuperarContrasena');
+  res.render('website/RecuperarContrasena', { r: restaurante });
 };
 
 export function Home_Cerrar_ses(req, res) {
@@ -236,4 +165,52 @@ export function Home_Cerrar_ses(req, res) {
   }else{
     res.redirect('/login');
   }
+}
+
+// Escapa JSON para incrustarlo con seguridad dentro de <script type="application/json">
+const jsonSeguro = (obj) =>
+  JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+
+// Fecha de hoy en Lima: texto "viernes 18 de diciembre" e ISO "2026-12-18"
+const fechaHoyLima = () => {
+  const ahora = new Date();
+  const p = new Intl.DateTimeFormat('es-PE', {
+    timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long'
+  }).formatToParts(ahora);
+  const g = (t) => p.find((x) => x.type === t)?.value || '';
+  const texto = `${g('weekday')} ${g('day')} de ${g('month')}`.toLowerCase();
+  const iso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(ahora);
+  return { texto, iso };
+};
+
+// Página para generar la imagen del menú de hoy (estado de WhatsApp / publicación)
+export function compartirMenu(req, res) {
+  // TODO: cuando el menú venga de la base de datos, reemplazar la lectura de
+  // configs/restaurante.js (restaurante.menuDelDia) por la consulta del menú de hoy.
+  const menu = restaurante.menuDelDia;
+  const digitos = String(restaurante.whatsapp || '').replace(/\D/g, '').slice(-9);
+  const whatsappTexto = digitos.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+  const fecha = fechaHoyLima();
+
+  const datos = {
+    nombre: restaurante.nombre,
+    whatsapp: whatsappTexto,
+    direccion: restaurante.direccion,
+    fechaTexto: fecha.texto,
+    fechaIso: fecha.iso,
+    menu
+  };
+
+  return res.render('website/compartir', {
+    title: `Compartir menú de hoy | ${restaurante.nombre}`,
+    r: restaurante,
+    datosJson: jsonSeguro(datos)
+  });
 }
