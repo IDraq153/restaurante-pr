@@ -1,0 +1,230 @@
+/* src/entries/owner-layout.css
+   Unifica el layout de TODAS las páginas del owner (x@x): mismos márgenes,
+   misma cabecera de página (migas, título, subtítulo, filtros) y mismas tarjetas.
+   Se importa al final de owner.jsx para prevalecer sobre los estilos de cada página. */
+
+/* ---------- Estructura: header, contenido y footer alineados ---------- */
+.owner-navbar,
+.owner-footer { padding-left: 36px; padding-right: 36px; }
+
+.owner-app-content {
+  padding: 28px 36px 36px;
+  box-sizing: border-box;
+}
+
+/* Todas las páginas ocupan el ancho completo y nunca desbordan */
+.owner-page,
+.ranking-page,
+.solicitudes-page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 2rem;
+  box-sizing: border-box;
+  background: transparent;
+  min-height: 0;
+  color: #261915;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+/* ---------- Cabecera de página igual en todas ---------- */
+.owner-page__head,
+.ranking-topbar,
+.solicitudes-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid #f0e2dc;
+}
+
+.owner-page__crumbs,
+.ranking-breadcrumb,
+.solicitudes-breadcrumb {
+  display: block;
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #d9402f;
+}
+
+.owner-page__title,
+.ranking-title,
+.solicitudes-title {
+  margin: 0;
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: #261915;
+}
+
+.owner-page__sub,
+.ranking-subtitle,
+.solicitudes-subtitle {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: #7c6960;
+}
+
+/* Filtros / acciones a la derecha, con el mismo aspecto */
+.owner-page__actions,
+.ranking-filtros,
+.solicitudes-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ranking-select,
+.solicitudes-select,
+.owner-select select {
+  border: 1px solid #eadcd6;
+  border-radius: 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #281a16;
+  box-shadow: 0 1px 2px rgba(80, 40, 25, 0.06);
+}
+
+/* ---------- Tarjetas con el mismo relieve ---------- */
+.ranking-card,
+.solicitudes-card {
+  background: #fff;
+  border: 1px solid #f0e2dc;
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(80, 40, 25, 0.05), 0 8px 20px -12px rgba(80, 40, 25, 0.18);
+}
+
+/* ---------- Pantallas chicas ---------- */
+@media (max-width: 900px) {
+  .owner-app-content { padding: 20px 18px 28px; }
+  .owner-navbar,
+  .owner-footer { padding-left: 18px; padding-right: 18px; }
+}
+
+
+/* ==========================================================================
+   CELULAR (max-width: 767.98px). La vista de PC no cambia.
+   El menú lateral pasa a ser una barra horizontal debajo de la cabecera.
+   ========================================================================== */
+@media (max-width: 767.98px) {
+  .owner-app { height: 100dvh; }
+  .owner-app .owner-app-header { height: 56px; min-height: 56px; }
+  .owner-app .owner-app-body { flex-direction: column; }
+  .owner-app .owner-app-footer { display: none; }
+
+  /* ---------- Cabecera ---------- */
+  .owner-app .owner-navbar { gap: 10px; padding: 0 12px; }
+  .owner-app .owner-navbar__brand { font-size: 15px; }
+  .owner-app .owner-navbar__panel { display: none; }
+  .owner-app .owner-navbar__search { height: 36px; padding: 0 10px; }
+  /* Usuario: solo el círculo */
+  .owner-app .owner-navbar__user { width: 36px; height: 36px; padding: 0; justify-content: center; border: 0; }
+  .owner-app .owner-navbar__user > span:not(.owner-navbar__avatar) { display: none; }
+
+  /* ---------- Menú: barra deslizable ---------- */
+  .owner-app .owner-app-sidebar {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid #efe2dc;
+  }
+  .owner-app .sidebar-owner {
+    display: flex;
+    gap: 6px;
+    height: auto;
+    padding: 8px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .owner-app .sidebar-owner::-webkit-scrollbar { display: none; }
+  .owner-app .sidebar-owner__title { display: none; }
+  .owner-app .sidebar-owner__section {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0 6px 0 0;
+    border-bottom: 0;
+    border-right: 1px solid #efe2dc;
+  }
+  .owner-app .sidebar-owner__section:last-child { padding-right: 0; border-right: 0; }
+  .owner-app .sidebar-owner__section nav { display: flex; gap: 6px; }
+  .owner-app .sidebar-owner__item { flex-shrink: 0; gap: 6px; height: 36px; margin: 0; padding: 0 12px; }
+
+  /* ---------- Contenido ---------- */
+  .owner-app .owner-app-content {
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 16px 14px 24px;
+    overflow-x: hidden;
+  }
+  .owner-app .solicitudes-page { padding: 0 0 1rem; }
+  .owner-app .owner-page__title,
+  .owner-app .ranking-title,
+  .owner-app .solicitudes-title { font-size: 1.4rem; }
+
+  /* Filtros y botones a todo el ancho */
+  .owner-app .owner-page__head > div,
+  .owner-app .owner-page__actions,
+  .owner-app .ranking-filtros,
+  .owner-app .solicitudes-filtros { width: 100%; margin-top: 0; }
+  .owner-app .owner-page__actions > *,
+  .owner-app .ranking-select,
+  .owner-app .solicitudes-select { flex: 1 1 140px; min-width: 0; }
+  .owner-app .owner-select select { width: 100%; }
+
+  /* Las grillas no desbordan */
+  .owner-app .tab-row,
+  .owner-app .vp-grid,
+  .owner-app .ranking-grid,
+  .owner-app .solicitudes-grid,
+  .owner-app .solicitudes-datos-grid { grid-template-columns: minmax(0, 1fr); }
+  .owner-app .owner-card,
+  .owner-app .ranking-card,
+  .owner-app .solicitudes-card { min-width: 0; padding: 1rem; }
+
+  /* ---------- Solicitudes ---------- */
+  .owner-app .solicitudes-detalle-header { flex-wrap: wrap; gap: 8px; }
+  .owner-app .solicitudes-dato-valor { overflow-wrap: anywhere; }
+  .owner-app .solicitudes-botones { flex-direction: column; width: 100%; }
+
+  /* ---------- Comensales y locales: la tabla pasa a tarjetas ---------- */
+  .owner-app .cm-buscador { flex-basis: 100%; min-width: 0; }
+  .owner-app .cm-tabla-wrap { background: transparent; border: 0; overflow: visible; }
+  .owner-app .cm-tabla,
+  .owner-app .cm-tabla tbody { display: block; min-width: 0; }
+  .owner-app .cm-tabla thead { display: none; }
+  .owner-app .cm-tabla tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #f0e2dc;
+    border-radius: 12px;
+  }
+  .owner-app .cm-tabla tr.is-negativo { background: #fde9e5; }
+  .owner-app .cm-tabla td { padding: 0; border: 0; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+  .owner-app .cm-tabla td:nth-child(1) { grid-column: 1 / -1; font-weight: 700; }
+  .owner-app .cm-tabla td:nth-child(2) { grid-column: 1 / -1; }
+  .owner-app .cm-tabla td[data-label]::before {
+    content: attr(data-label) ': ';
+    font-size: 0.75rem;
+    color: #756b67;
+  }
+  .owner-app .cm-tabla td:last-child { justify-self: end; }
+  .owner-app .cm-accion { padding: 6px 0 6px 12px; }
+}
