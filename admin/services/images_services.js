@@ -39,6 +39,8 @@ const supabaseConfig = () => {
   };
 };
 
+export const haySupabase = () => Boolean(supabaseConfig());
+
 /**
  * Guarda una imagen enviada como data URL (data:image/png;base64,...) y devuelve su URL pública.
  * Acepta PNG, JPG o WEBP de hasta 3 MB.

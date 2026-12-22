@@ -114,13 +114,17 @@ export async function ingresar(req, res) {
 
   let resultado;
   try {
-    resultado = await authenticate(correo, password);
+    resultado = await authenticate(correo, password, req.ip);
   } catch (error) {
     console.error('Error al iniciar sesión:', error);
     return renderError('No se pudo iniciar sesión. Intenta de nuevo.');
   }
 
   if (!resultado.ok) {
+    if (resultado.reason === 'TOO_MANY_ATTEMPTS') {
+      res.status(429);
+      return renderError('Demasiados intentos. Espera 15 minutos y vuelve a probar.');
+    }
     if (resultado.reason === 'ACCOUNT_PENDING') {
       return renderError('Esta cuenta aún no está activa. Pide al administrador que la active.');
     }
@@ -138,12 +142,19 @@ export async function ingresar(req, res) {
   if (user.role !== 'enterprises') {
     return renderError('Esta cuenta no tiene acceso al panel del restaurante.');
   }
-  req.session.correo = user.email;
-  req.session.role = user.role;
-  req.session.user = user;
+  // Sesión nueva al entrar: una cookie anterior al login no sirve para el panel
+  return req.session.regenerate((error) => {
+    if (error) {
+      console.error('Error al iniciar sesión:', error);
+      return res.status(500).send('No se pudo iniciar sesión. Intenta de nuevo.');
+    }
+    req.session.correo = user.email;
+    req.session.role = user.role;
+    req.session.user = user;
 
-  return req.session.save(() => {
-    return res.redirect('/enterprises');
+    return req.session.save(() => {
+      return res.redirect('/enterprises');
+    });
   });
 }
 function esta_logeado(req) {

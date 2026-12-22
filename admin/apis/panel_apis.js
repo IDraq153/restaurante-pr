@@ -2,8 +2,8 @@
 // API del panel (/api/v1/panel/...): lo que se guarda aquí es lo que ve el público.
 import { ok, fail } from './responses.js';
 import { serviceError } from '../services/errors.js';
-import { saveImage } from '../services/images_services.js';
-import { leer, actualizar, sinDisco, errorSinDisco } from '../../configs/almacen_datos.js';
+import { saveImage, haySupabase } from '../services/images_services.js';
+import { leer, actualizar, sinDisco } from '../../configs/almacen_datos.js';
 import { cartaDe, horarioDe, localDe, fechaLima, menuPublico } from '../../configs/datos_restaurante.js';
 import {
   validarMenu, validarCarta, validarHorario, validarLocal,
@@ -109,7 +109,7 @@ export const guardarLocal = responder('Datos guardados', 'No se pudieron guardar
 });
 
 export const subirFoto = responder('Foto subida', 'No se pudo subir la foto', async (req) => {
-  if (sinDisco()) throw errorSinDisco();
+  if (sinDisco() && !haySupabase()) throw serviceError(503, 'SIN_ALMACEN_DE_FOTOS', 'Falta configurar Supabase para guardar fotos en internet.');
   const { imagen, carpeta } = req.body || {};
   if (!['products', 'stores'].includes(carpeta)) throw serviceError(400, 'DATOS_INVALIDOS', 'No sabemos dónde guardar la foto');
   return { url: await saveImage(imagen, carpeta) };

@@ -1,6 +1,6 @@
 -- db/seed_datos_ejemplo.sql
 -- Datos de ejemplo para que la página no se vea vacía. Se puede ejecutar varias veces (no duplica).
--- Contraseñas '123' en texto plano, igual que los usuarios de prueba (solo desarrollo).
+-- Los usuarios de ejemplo no pueden iniciar sesión (contraseña '!').
 -- Ejecutar en Supabase -> SQL Editor (o con psql). Requiere haber corrido `npm run db:up`.
 
 BEGIN;
@@ -59,7 +59,7 @@ WHERE NOT EXISTS (SELECT 1 FROM product_options x WHERE x.option_group_id = og.i
 
 -- 4) Dos comensales más (además de comensal@comensal)
 INSERT INTO users (email, phone, password, status, role_id)
-SELECT v.email, NULL, '123', 'activo', (SELECT id FROM roles WHERE name = 'comensal')
+SELECT v.email, NULL, '!', 'activo', (SELECT id FROM roles WHERE name = 'comensal')
 FROM (VALUES ('ana@comensal'), ('luis@comensal')) AS v(email)
 ON CONFLICT (email) DO NOTHING;
 

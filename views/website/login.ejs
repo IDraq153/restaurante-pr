@@ -17,7 +17,7 @@
       <a class="acceso-marca" href="/"><%= nombreRest %></a>
       <h1 class="acceso-titulo">Entrar al panel</h1>
 
-      <% const msgError = locals.error || locals.mensaje; %>
+      <% const msgError = typeof mensaje !== 'undefined' && mensaje; %>
       <% if (msgError) { %>
         <div class="login-alert-error acceso-error" role="alert">
           <%= msgError === 'No encontrado' ? 'El correo o la contraseña no coinciden. Revisa los datos e inténtalo de nuevo.' : msgError %>
@@ -32,7 +32,7 @@
             id="correo"
             name="correo"
             autocomplete="username"
-            value="<%= locals.correoIngresado || '' %>"
+            value="<%= typeof correoIngresado === 'string' ? correoIngresado : '' %>"
             required
           >
         </div>
@@ -125,14 +125,16 @@
           return;
         }
 
-        // Si no redirigió, las credenciales son incorrectas
-        mostrarErrorCredenciales();
+        // Si no redirigió, se muestra el motivo que da el servidor
+        const pagina = new DOMParser().parseFromString(await response.text(), 'text/html');
+        mostrarError(pagina.querySelector('.login-alert-error')?.textContent.trim()
+          || 'No se pudo iniciar sesión. Intenta de nuevo.');
       } catch (err) {
-        mostrarErrorCredenciales();
+        mostrarError('No se pudo conectar. Revisa tu internet e intenta de nuevo.');
       }
     });
 
-    function mostrarErrorCredenciales() {
+    function mostrarError(mensaje) {
       inputCorreo.readOnly = false;
       inputPassword.readOnly = false;
       btnSubmit.disabled = false;
@@ -145,7 +147,7 @@
       const alertBox = document.createElement('div');
       alertBox.className = 'login-alert-error acceso-error';
       alertBox.setAttribute('role', 'alert');
-      alertBox.textContent = 'El correo o la contraseña no coinciden. Revisa los datos e inténtalo de nuevo.';
+      alertBox.textContent = mensaje;
       formLogin.parentNode.insertBefore(alertBox, formLogin);
       inputPassword.focus();
     }
