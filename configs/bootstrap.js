@@ -93,25 +93,14 @@ export default function bootstrap(app) {
     });
   }
 
-  // Diagnóstico de la conexión a la base de datos (sin sesión; no muestra contraseñas)
+  // ¿Responde la base de datos? Es pública: el detalle del error va solo a los registros del servidor
   app.get('/healthz', async (req, res) => {
-    const info = {
-      host: process.env.DB_HOST || null,
-      port: process.env.DB_PORT || '5432 (por defecto)',
-      user_empieza_con_postgres_punto: (process.env.DB_USER || '').startsWith('postgres.'),
-      ssl: process.env.DB_SSL === 'true',
-      session_secret_definido: Boolean(process.env.SESSION_SECRET)
-    };
-    const inicio = Date.now();
     try {
       await sequelize.query('SELECT 1');
-      const [[tablas]] = await sequelize.query(
-        "SELECT (SELECT COUNT(*) FROM stores) AS locales, (SELECT COUNT(*) FROM users) AS usuarios, " +
-        "(SELECT to_regclass('public.sessions') IS NOT NULL) AS tabla_sessions"
-      );
-      return res.json({ ok: true, ms: Date.now() - inicio, info, tablas });
+      return res.json({ ok: true });
     } catch (error) {
-      return res.status(500).json({ ok: false, ms: Date.now() - inicio, info, error: error.name + ': ' + error.message });
+      console.error('[healthz]', error.name, error.message);
+      return res.status(500).json({ ok: false });
     }
   });
 

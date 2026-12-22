@@ -41,11 +41,13 @@ una copia `restaurante.json.danado` en la misma carpeta.
 
 Mientras no se guarde nada desde el panel, se muestra lo escrito en `configs/restaurante.js`.
 
-## Qué falta para publicarlo en internet
+En Vercel el disco no se conserva: los datos van a la tabla `restaurant_data` de la base y las fotos a
+Supabase Storage. Lo guardado en `datos/restaurante.json` no se copia solo a la base.
 
-- Guardar los datos en una base de datos. En Vercel el disco no se conserva: hoy el panel responde
-  "Falta conectar la base de datos para guardar en internet". El cambio va en `configs/almacen_datos.js`.
-- Definir `NODE_ENV=production`, `SESSION_SECRET` y los datos de la base (`DB_*`), y crear la cuenta del administrador.
-- Para las fotos en Vercel, `SUPABASE_URL` y `SUPABASE_SECRET_KEY`.
-- La recuperación de contraseña todavía es de muestra: no envía correos.
-- Confirmar los datos marcados como PENDIENTE en `configs/restaurante.js` y subir fotos reales.
+## Publicarlo en Vercel
+
+1. Definir `NODE_ENV=production`, `SESSION_SECRET` (un texto largo al azar) y los datos de la base (`DB_*`).
+2. Ejecutar `npm run db:up` **antes** de publicar, con la dirección de la base en la variable `DB`.
+3. Crear la cuenta del administrador con `npm run crear-admin`.
+4. Para las fotos: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y un bucket público llamado `imagenes`.
+5. Confirmar los datos marcados como PENDIENTE en `configs/restaurante.js` y subir fotos reales.

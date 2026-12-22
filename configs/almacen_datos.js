@@ -1,13 +1,14 @@
 // configs/almacen_datos.js
 // Dónde se guarda lo que el administrador publica: datos/restaurante.json
-// (o la carpeta de la variable DATOS_DIR). El resto del código solo usa
+// (o la carpeta de la variable DATOS_DIR). En Vercel, donde el disco no se conserva,
+// va a la tabla restaurant_data de la base de datos. El resto del código solo usa
 //   await leer()                  -> { menus, carta?, horario?, local? }
 //   await actualizar(fn)          -> fn(datos) cambia los datos y se guardan
-// Para pasar a una base de datos basta con reescribir estas dos funciones.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import sequelize from './database.js';
 import { serviceError } from '../admin/services/errors.js';
 import { validarMenu, validarCarta, validarHorario, validarLocal } from './validaciones.js';
 
@@ -71,6 +72,23 @@ function revisar(crudo) {
   return { datos, danado };
 }
 
+async function cargarDeBase(transaction) {
+  const [fila] = await sequelize.query(
+    `SELECT data FROM restaurant_data WHERE id = 'actual' ${transaction ? 'FOR UPDATE' : ''}`,
+    { type: 'SELECT', transaction }
+  );
+  const { datos, danado } = revisar(fila?.data);
+  if (danado) console.error('[datos] Hay datos dañados en restaurant_data');
+  // Al guardar se perdería lo dañado: antes queda una copia
+  if (danado && fila && transaction) {
+    await sequelize.query(
+      "INSERT INTO restaurant_data (id, data) SELECT :copia, data FROM restaurant_data WHERE id = 'actual'",
+      { replacements: { copia: `danado-${Date.now()}` }, transaction }
+    );
+  }
+  return datos;
+}
+
 async function cargar() {
   const ruta = archivo();
   let contenido;
@@ -90,7 +108,12 @@ async function cargar() {
 // Lectura para mostrar: si algo falla la web sigue con los valores por defecto
 export async function leer() {
   try {
-    return await cargar();
+    if (!sinDisco()) return await cargar();
+    // Si la base no responde, la página pública no se queda esperando
+    return await Promise.race([
+      cargarDeBase(),
+      new Promise((_, fallar) => { setTimeout(fallar, 5000, new Error('la base de datos no responde')).unref(); })
+    ]);
   } catch (error) {
     console.error('[datos] No se pudo leer:', error.message);
     return { menus: [] };
@@ -130,15 +153,35 @@ async function escribir(datos) {
 export const sinDisco = () => Boolean(process.env.VERCEL);
 export const errorSinDisco = () => serviceError(503, 'SIN_BASE_DE_DATOS', 'Falta conectar la base de datos para guardar en internet.');
 
+const ordenar = (datos) => {
+  datos.menus = datos.menus.sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-MAX_MENUS);
+};
+
+// FOR UPDATE hace la fila entre instancias: dos guardados a la vez no se pisan
+const actualizarEnBase = (cambio) => sequelize.transaction(async (transaction) => {
+  const datos = await cargarDeBase(transaction);
+  const resultado = await cambio(datos);
+  ordenar(datos);
+  await sequelize.query(
+    `INSERT INTO restaurant_data (id, data) VALUES ('actual', CAST(:datos AS jsonb))
+     ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`,
+    { replacements: { datos: JSON.stringify(datos) }, transaction }
+  );
+  return resultado;
+});
+
 // Los guardados van en fila para que dos a la vez no se pisen
 let fila = Promise.resolve();
 
 export function actualizar(cambio) {
   const turno = fila.then(async () => {
-    if (sinDisco()) throw errorSinDisco();
+    if (sinDisco()) {
+      if (!process.env.DB_HOST) throw errorSinDisco();
+      return actualizarEnBase(cambio);
+    }
     const datos = await cargar();
     const resultado = await cambio(datos);
-    datos.menus = datos.menus.sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-MAX_MENUS);
+    ordenar(datos);
     await escribir(datos);
     return resultado;
   });
