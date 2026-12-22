@@ -21,6 +21,15 @@ Cualquiera en ese wifi puede editar, así que no lo uses en un wifi que comparta
 pon `PANEL_SIN_LOGIN=false` en el archivo `.env` para pedir siempre el login.
 El login necesita la base de datos configurada en `.env`.
 
+Para crear el administrador, o cambiarle la contraseña si la olvidó:
+
+```
+npm run db:up
+npm run crear-admin -- correo@ejemplo.com
+```
+
+La contraseña se muestra una sola vez. Tras 10 intentos fallidos el login se bloquea 15 minutos.
+
 ## Dónde se guardan los datos
 
 - Menú, carta, horario y datos del local: `datos/restaurante.json` (otra carpeta con `DATOS_DIR`).

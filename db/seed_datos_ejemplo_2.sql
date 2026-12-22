@@ -1,7 +1,7 @@
 -- db/seed_datos_ejemplo_2.sql
 -- Segunda tanda de datos de ejemplo: 3 locales, 24 productos, 12 comensales,
 -- 240 pedidos de los últimos 30 días y sus calificaciones.
--- Contraseñas '123' en texto plano (solo desarrollo). Se puede ejecutar varias veces (no duplica).
+-- Los usuarios de ejemplo no pueden iniciar sesión (contraseña '!'). Se puede ejecutar varias veces (no duplica).
 -- Ejecutar en Supabase -> SQL Editor, después de las migraciones.
 
 BEGIN;
@@ -14,7 +14,7 @@ INSERT INTO s2_locales VALUES
   ('saludable@admin', 'Verde Campus',        'Pabellón N',  '/assets/img/cafeteria-web.jpg',    'Bowls, wraps y bebidas ligeras preparadas en el día.');
 
 INSERT INTO users (email, password, status, role_id)
-SELECT email, '123', 'activo', (SELECT id FROM roles WHERE name = 'enterprises') FROM s2_locales
+SELECT email, '!', 'activo', (SELECT id FROM roles WHERE name = 'enterprises') FROM s2_locales
 ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO stores (commercial_name, campus_location, logo_url, description, operative_status, user_id)
@@ -86,7 +86,7 @@ INSERT INTO s2_comensales VALUES
   ('paola@comensal','Paola','Huamán'),      ('sebastian@comensal','Sebastián','Núñez');
 
 INSERT INTO users (email, password, status, role_id)
-SELECT email, '123', 'activo', (SELECT id FROM roles WHERE name = 'comensal') FROM s2_comensales
+SELECT email, '!', 'activo', (SELECT id FROM roles WHERE name = 'comensal') FROM s2_comensales
 ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO diners (first_name, last_name, user_id)

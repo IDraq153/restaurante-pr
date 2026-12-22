@@ -2,6 +2,7 @@ import registrationRepository from '../repositories/registration_repository.js';
 import roleRepository from '../repositories/roles_repository.js';
 import { saveImage, removeImage } from './images_services.js';
 import { serviceError } from './errors.js';
+import { hashPassword } from './password.js';
 
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -96,7 +97,7 @@ export const registerDiner = async (data = {}) => {
 
   try {
     const id = await registrationRepository.createDiner({
-      user: { email, phone, password, status: 'activo', role_id: role.id },
+      user: { email, phone, password: await hashPassword(password), status: 'activo', role_id: role.id },
       diner: { first_name: firstName, last_name: lastName }
     });
 
@@ -154,7 +155,7 @@ export const registerStore = async (data = {}) => {
 
   try {
     await registrationRepository.createStore({
-      user: { email, phone, password, status: 'pendiente', role_id: role.id },
+      user: { email, phone, password: await hashPassword(password), status: 'pendiente', role_id: role.id },
       store: {
         commercial_name: commercialName,
         campus_location: location,
