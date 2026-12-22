@@ -1,12 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Boton, Interruptor, Aviso, Encabezado, Desplegable, TextoFundido, useDestello } from '../../../ui';
+import { useCallback, useState } from 'react';
+import { Boton, Interruptor, Aviso, Encabezado, Desplegable, TextoFundido, useDestello, useCambiosSinGuardar } from '../../../ui';
 import { obtenerHorario, guardarHorario } from '../../../api/local-datos';
+import { useCarga, Esqueleto, ErrorCarga, enfocar } from '../Micarta/Comun';
 import './Horario.css';
 
 function aMin(h) {
   const [a, b] = String(h || '').split(':').map(Number);
   return a * 60 + (b || 0);
 }
+
+// "12:00" -> "12 pm", "16:30" -> "4:30 pm"
+function hora12(h) {
+  if (!h) return '';
+  const [a, b] = h.split(':').map(Number);
+  return `${a % 12 || 12}${b ? `:${String(b).padStart(2, '0')}` : ''} ${a < 12 ? 'am' : 'pm'}`;
+}
+
+const rango = (f) => (f.abre && f.cierra ? `${hora12(f.abre)} a ${hora12(f.cierra)}` : 'Faltan las horas');
 
 function errorDeFila(f) {
   if (f.cerrado) return '';
@@ -17,7 +27,7 @@ function errorDeFila(f) {
 
 const mismo = (a, b) => a.cerrado === b.cerrado && (a.cerrado || (a.abre === b.abre && a.cierra === b.cierra));
 
-// "Lunes a sábado de 12:00 a 16:00. Domingo cerrado."
+// ["Lunes a sábado de 12 pm a 4 pm.", "Domingo cerrado."]
 function resumen(filas) {
   const grupos = [];
   filas.forEach((f) => {
@@ -25,121 +35,136 @@ function resumen(filas) {
     if (ult && mismo(ult.f, f)) ult.fin = f.dia;
     else grupos.push({ f, ini: f.dia, fin: f.dia });
   });
-  return grupos
-    .map((g) => {
-      const dias = g.ini === g.fin ? g.ini : `${g.ini} a ${g.fin.toLowerCase()}`;
-      return g.f.cerrado ? `${dias} cerrado.` : `${dias} de ${g.f.abre} a ${g.f.cierra}.`;
-    })
-    .join(' ')
-    .replace(/(^|\. )([a-záéíóú])/g, (m, p, l) => p + l.toUpperCase());
+  return grupos.map((g) => {
+    const dias = g.ini === g.fin ? g.ini : `${g.ini} a ${g.fin.toLowerCase()}`;
+    return g.f.cerrado ? `${dias} cerrado.` : `${dias} de ${rango(g.f)}.`;
+  });
 }
 
-// Fila de un día. Las horas se pliegan al pasar a Cerrado y la fila hace un destello si cambia desde fuera.
-function FilaDia({ f, i, err, intento, guardado, cambiar, copiarALunesSabado, destello }) {
+function FilaDia({ f, i, abierta, destello, alternar, cambiar, copiar }) {
   const flash = useDestello(destello);
-  const muestraError = !f.cerrado && err && (intento || f.abre !== guardado[i].abre || f.cierra !== guardado[i].cierra);
+  const err = errorDeFila(f);
+  const id = `hor-${i}`;
   return (
     <li className={`hor-fila ${flash}`.trim()}>
       <div className="hor-fila-cab">
-        <h2 className="hor-dia">{f.dia}</h2>
+        <button type="button" id={`${id}-fila`} className="hor-tocar" aria-expanded={abierta} onClick={() => alternar(i)}>
+          <span className="hor-dia">{f.dia}</span>
+          <span className={`hor-rango${err ? ' hor-rango--error' : ''}`}>
+            <TextoFundido>{f.cerrado ? 'No atiendes' : err ? 'Revisa las horas' : rango(f)}</TextoFundido>
+          </span>
+        </button>
         <Interruptor
           activo={!f.cerrado}
-          onCambio={(v) => cambiar(i, { cerrado: !v })}
+          onCambio={(v) => cambiar(i, { cerrado: !v, ...(v && { abre: f.abre || '12:00', cierra: f.cierra || '16:00' }) })}
           textoActivo="Abierto"
           textoInactivo="Cerrado"
           etiqueta={`${f.dia}: abierto o cerrado`}
         />
       </div>
-      <Desplegable abierto={!f.cerrado}>
-        <div className="hor-horas">
-          <label className="hor-hora">
-            <span>Abre</span>
-            <input type="time" value={f.abre} onChange={(e) => cambiar(i, { abre: e.target.value })} aria-invalid={intento && err ? 'true' : undefined} />
-          </label>
-          <label className="hor-hora">
-            <span>Cierra</span>
-            <input type="time" value={f.cierra} onChange={(e) => cambiar(i, { cierra: e.target.value })} aria-invalid={intento && err ? 'true' : undefined} />
-          </label>
-        </div>
+      <Desplegable abierto={abierta}>
+        {f.cerrado ? <p className="hor-nota">Este día está cerrado. Actívalo para poner sus horas.</p> : (
+          <div className="hor-detalle">
+            <div className="hor-horas">
+              {[['abre', 'Abre'], ['cierra', 'Cierra']].map(([campo, etiqueta]) => (
+                <label key={campo} className="hor-hora">
+                  <span>{etiqueta}</span>
+                  <input id={`${id}-${campo}`} type="time" value={f[campo]} onChange={(e) => cambiar(i, { [campo]: e.target.value })}
+                    aria-invalid={err ? 'true' : undefined} aria-describedby={err ? `${id}-error` : undefined} />
+                </label>
+              ))}
+            </div>
+            {err && <p id={`${id}-error`} className="hor-error" role="alert">{err}</p>}
+            <div className="hor-atajos">
+              <Boton variante="secundario" disabled={!!err} onClick={() => copiar(i, 6)}>Usar este horario de lunes a sábado</Boton>
+              <Boton variante="secundario" disabled={!!err} onClick={() => copiar(i, 7)}>Todos los días</Boton>
+            </div>
+          </div>
+        )}
       </Desplegable>
-      <Desplegable abierto={!!muestraError}>
-        <p className="hor-error" role="alert">{err || '\u00a0'}</p>
-      </Desplegable>
-      {i === 0 && (
-        <Boton variante="secundario" onClick={copiarALunesSabado} className="hor-copiar">
-          Usar este horario de lunes a sábado
-        </Boton>
-      )}
     </li>
   );
 }
 
-export default function Horario() {
-  const [guardado, setGuardado] = useState(() => obtenerHorario());
-  const [filas, setFilas] = useState(() => obtenerHorario());
-  const [intento, setIntento] = useState(false);
+function Editor({ inicial }) {
+  const [guardado, setGuardado] = useState(inicial);
+  const [filas, setFilas] = useState(inicial);
+  const [abierta, setAbierta] = useState(null);
+  const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState({ texto: '', tipo: 'ok' });
+  const [destellos, setDestellos] = useState(() => inicial.map(() => 0));
+  const cerrarAviso = useCallback(() => setAviso({ texto: '', tipo: 'ok' }), []);
 
-  const cambios = useMemo(() => JSON.stringify(filas) !== JSON.stringify(guardado), [filas, guardado]);
-  const errores = filas.map(errorDeFila);
+  const hayCambios = JSON.stringify(filas) !== JSON.stringify(guardado);
+  useCambiosSinGuardar(hayCambios);
 
-  useEffect(() => {
-    if (!cambios) return undefined;
-    const f = (e) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', f);
-    return () => window.removeEventListener('beforeunload', f);
-  }, [cambios]);
-
-  const [destellos, setDestellos] = useState(() => filas.map(() => 0));
   const cambiar = (i, parte) => setFilas((fs) => fs.map((f, k) => (k === i ? { ...f, ...parte } : f)));
 
-  const copiarALunesSabado = () => {
-    const l = filas[0];
+  const copiar = (i, hasta) => {
+    const l = filas[i];
     // Solo destellan las filas que realmente cambian.
-    setDestellos((d) => d.map((n, k) => (k > 0 && k < 6 && !mismo(filas[k], l) ? n + 1 : n)));
-    setFilas((fs) => fs.map((f, k) => (k > 0 && k < 6 ? { ...f, abre: l.abre, cierra: l.cierra, cerrado: l.cerrado } : f)));
-    setAviso({ texto: 'Listo. Ahora revisa y toca "Guardar horario".', tipo: 'ok' });
+    setDestellos((d) => d.map((n, k) => (k < hasta && !mismo(filas[k], l) ? n + 1 : n)));
+    setFilas((fs) => fs.map((f, k) => (k < hasta ? { ...f, abre: l.abre, cierra: l.cierra, cerrado: l.cerrado } : f)));
+    setAviso({ texto: 'Listo. Falta tocar "Guardar horario".', tipo: 'ok' });
   };
 
-  const guardar = () => {
-    setIntento(true);
-    if (errores.some(Boolean)) {
-      setAviso({ texto: 'Revisa las horas marcadas en rojo.', tipo: 'error' });
+  const guardar = async () => {
+    const malo = filas.findIndex((f) => errorDeFila(f));
+    if (malo >= 0) {
+      setAbierta(malo);
+      setAviso({ texto: `Revisa las horas del ${filas[malo].dia.toLowerCase()}.`, tipo: 'error' });
+      enfocar(`hor-${malo}-${filas[malo].abre ? 'cierra' : 'abre'}`);
       return;
     }
-    if (guardarHorario(filas)) {
-      setGuardado(filas);
-      setIntento(false);
+    const enviado = filas;
+    setGuardando(true);
+    try {
+      const nuevo = await guardarHorario(enviado);
+      setGuardado(nuevo);
+      setFilas((fs) => (fs === enviado ? nuevo : fs));
       setAviso({ texto: 'Horario guardado', tipo: 'ok' });
-    } else {
-      setAviso({ texto: 'No se pudo guardar. Intenta otra vez.', tipo: 'error' });
+    } catch (e) {
+      setAviso({ texto: `No se guardó. ${e.message}`, tipo: 'error' });
     }
+    setGuardando(false);
   };
 
   return (
-    <div className="hor">
-      <Encabezado titulo="Horario" frase="Dile a tus clientes cuándo atiendes." />
+    <>
       <section className="hor-resumen" aria-label="Así lo verá el cliente">
         <p className="hor-resumen-pre">Así lo verá el cliente</p>
-        <p className="hor-resumen-txt"><TextoFundido>{resumen(filas)}</TextoFundido></p>
+        <p className="hor-resumen-txt">
+          {resumen(filas).map((linea, i) => <span key={i}><TextoFundido>{linea}</TextoFundido></span>)}
+        </p>
       </section>
 
       <ul className="hor-lista">
         {filas.map((f, i) => (
-          <FilaDia key={f.dia} f={f} i={i} err={errorDeFila(f)} intento={intento} guardado={guardado}
-            cambiar={cambiar} copiarALunesSabado={copiarALunesSabado}
-            destello={destellos[i]} />
+          <FilaDia key={f.dia} f={f} i={i} abierta={abierta === i} destello={destellos[i]}
+            alternar={(k) => setAbierta((a) => (a === k ? null : k))} cambiar={cambiar} copiar={copiar} />
         ))}
       </ul>
 
       <div className="hor-barra">
-        <Aviso mensaje={aviso.texto} tipo={aviso.tipo} onCerrar={() => setAviso({ texto: '', tipo: 'ok' })} />
-        <Desplegable abierto={cambios} variante="abajo">
+        <Aviso mensaje={aviso.texto} tipo={aviso.tipo} onCerrar={cerrarAviso} ms={aviso.tipo === 'error' ? 8000 : 3000} />
+        <Desplegable abierto={hayCambios} variante="abajo">
           <div className="hor-barra-in">
-            <Boton onClick={guardar} className="hor-guardar">Guardar horario</Boton>
+            <Boton onClick={guardar} disabled={guardando} className="hor-guardar">{guardando ? 'Guardando...' : 'Guardar horario'}</Boton>
           </div>
         </Desplegable>
       </div>
+    </>
+  );
+}
+
+export default function Horario() {
+  const { datos, error, reintentar } = useCarga(obtenerHorario);
+  return (
+    <div className="hor">
+      <Encabezado titulo="Horario" frase="Toca un día para cambiar sus horas." />
+      {error ? <ErrorCarga mensaje={error} onReintentar={reintentar} />
+        : datos ? <Editor inicial={datos} />
+          : <Esqueleto filas={7} />}
     </div>
   );
 }

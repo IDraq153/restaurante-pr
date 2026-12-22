@@ -5,12 +5,12 @@
 <header class="barra-sup">
   <nav class="barra-sup-in" aria-label="Navegación principal">
     <a class="marca" href="/">
-      <img src="<%= R.logo %>" alt="" width="40" height="40" class="marca-logo" onerror="this.style.display='none'">
+      <% if (R.logo) { %><img src="<%= R.logo %>" alt="" width="40" height="40" class="marca-logo" onerror="this.remove()"><% } %>
       <span class="marca-nombre"><%= R.nombre %></span>
     </a>
     <ul class="enlaces" id="enlaces">
       <li><a href="/#menu">Menú</a></li>
-      <li><a href="/#carta">Carta</a></li>
+      <% if (!R.carta || R.carta.length) { %><li><a href="/#carta">Carta</a></li><% } %>
       <li><a href="/#ubicacion">Ubicación</a></li>
       <li><a href="/#horario">Horario</a></li>
       <li><a class="btn btn-wa btn-chico" href="<%= waLink %>" target="_blank" rel="noopener">Escribir por WhatsApp</a></li>
@@ -23,7 +23,7 @@
   <div class="nav-movil plegable" id="nav-movil" data-abierto="false"><div class="plegable-in">
     <ul class="nav-movil-lista">
       <li><a href="/#menu">Menú</a></li>
-      <li><a href="/#carta">Carta</a></li>
+      <% if (!R.carta || R.carta.length) { %><li><a href="/#carta">Carta</a></li><% } %>
       <li><a href="/#ubicacion">Ubicación</a></li>
       <li><a href="/#horario">Horario</a></li>
     </ul>

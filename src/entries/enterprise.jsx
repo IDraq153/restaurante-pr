@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import GuardiaCambios from '../ui/GuardiaCambios';
 
 // 1. Estructura (panel reducido: cabecera + menú lateral / barra inferior en celular)
 import PanelNav, { PanelCabecera } from '../partials/PanelNav';
@@ -48,22 +49,29 @@ function Pantallas() {
   );
 }
 
-function EnterpriseApp() {
+function Panel() {
   return (
-    <BrowserRouter>
-      <div className="app">
-        <header className="app-header">
-          <PanelCabecera />
-        </header>
+    <div className="app">
+      <header className="app-header">
+        <PanelCabecera />
+      </header>
 
-        <div className="app-body">
-          <PanelNav />
+      <div className="app-body">
+        <PanelNav />
 
-          <Pantallas />
-        </div>
+        <Pantallas />
       </div>
-    </BrowserRouter>
+      <GuardiaCambios />
+    </div>
   );
+}
+
+// Data router (una sola ruta comodín) para poder frenar la navegación con cambios sin guardar;
+// las URLs siguen siendo las mismas.
+const router = createBrowserRouter([{ path: '*', element: <Panel /> }]);
+
+function EnterpriseApp() {
+  return <RouterProvider router={router} />;
 }
 
 const container = document.getElementById('root');

@@ -12,19 +12,15 @@ import * as scheduleApis from '../apis/schedules_apis.js';
 import * as optionGroupApis from '../apis/option_groups_apis.js';
 import * as reviewApis from '../apis/reviews_apis.js';
 import * as storeProfileApis from '../apis/store_profile_apis.js';
+import * as panelApis from '../apis/panel_apis.js';
 import { requireRole, requireAuth } from '../../configs/middlewares.js';
+import { accesoPanel, accesoApiPanel, soloJson } from '../../configs/acceso_panel.js';
 
 const router = Router();
 
 // Cada panel es una app React con su propio router interno.
 // Todas sus URLs entregan la misma vista base (controlador "panel");
 // para agregar una pantalla nueva, súmala a la lista de su panel.
-
-// TEMPORAL: mientras no haya base de datos del restaurante, el panel se abre sin login en desarrollo.
-// En producción (NODE_ENV=production, como en Vercel) siempre pide login.
-// Para volver a exigir login en tu PC, pon PANEL_SIN_LOGIN=false en el .env.
-const panelSinLogin = process.env.NODE_ENV !== 'production' && process.env.PANEL_SIN_LOGIN !== 'false';
-const accesoPanel = panelSinLogin ? (req, res, next) => next() : requireRole('enterprises');
 
 // enterprises
 router.get([
@@ -36,6 +32,22 @@ router.get([
   '/enterprises/perfil',
   '/enterprises/horario',
 ], accesoPanel, enterprises.panel);
+
+// api del panel: lo que el administrador publica en la página (ver configs/acceso_panel.js)
+const panel = Router();
+panel.use(accesoApiPanel, soloJson);
+panel.get('/menu', panelApis.obtenerMenu);
+panel.put('/menu', panelApis.guardarMenu);
+panel.patch('/menu/agotado', panelApis.agotadoMenu);
+panel.get('/carta', panelApis.obtenerCarta);
+panel.put('/carta', panelApis.guardarCarta);
+panel.patch('/carta/agotado', panelApis.agotadoCarta);
+panel.get('/horario', panelApis.obtenerHorario);
+panel.put('/horario', panelApis.guardarHorario);
+panel.get('/local', panelApis.obtenerLocal);
+panel.put('/local', panelApis.guardarLocal);
+panel.post('/fotos', panelApis.subirFoto);
+router.use('/api/v1/panel', panel);
 
 // api calificaciones: el local las ve y responde
 router.get('/api/v1/stores/:id/reviews', requireAuth, reviewApis.listStoreReviews);

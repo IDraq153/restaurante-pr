@@ -1,9 +1,9 @@
 // configs/restaurante.js
 // ============================================================================
-// DATOS EDITABLES DEL RESTAURANTE (toda la portada sale de este archivo).
-// Para cambiar el menú del día: edita la sección `menuDelDia`, guarda y
-// reinicia el servidor. Más adelante esto se editará desde el panel; por ahora
-// se edita aquí en 1 minuto.
+// DATOS DE PARTIDA DEL RESTAURANTE.
+// El menú, la carta, el horario, el local y las fotos se cambian desde el panel
+// (/enterprises/menu) y quedan en datos/restaurante.json. Lo de este archivo se
+// muestra solo mientras no se haya guardado nada desde el panel.
 // Los campos marcados "PENDIENTE" son datos de ejemplo que el dueño debe confirmar.
 // ============================================================================
 
@@ -14,7 +14,7 @@ export default {
   // Frase corta bajo el nombre en la portada
   eslogan: 'Menú ejecutivo casero, todos los días',
   // Imágenes: ponlas en public/assets/img/restaurante/. Si el archivo no existe
-  // la página muestra un recuadro elegante en su lugar (no una imagen rota).
+  // la página no muestra ese espacio.
   logo: '/assets/img/restaurante/logo.png',
   fotoPortada: '/assets/img/restaurante/portada.jpg',
   fotoFachada: '/assets/img/restaurante/fachada.jpg',
@@ -110,7 +110,7 @@ export default {
 
   // ---------------------------------------------------------------- Galería
   // Fotos de platos (las del volante sirven). Ejemplo: { src: '/assets/img/restaurante/plato1.jpg', alt: 'Lomo saltado' }
-  // Si la lista está vacía o la imagen no existe, se muestran recuadros de reemplazo.
+  // Si la lista está vacía o la imagen no existe, la sección no se muestra.
   galeria: [
     { src: '/assets/img/restaurante/plato1.jpg', alt: 'Lomo saltado' },
     { src: '/assets/img/restaurante/plato2.jpg', alt: 'Arroz con pollo' },
@@ -119,12 +119,10 @@ export default {
   ],
 
   // ---------------------------------------------------------------- Opiniones
-  // EJEMPLO: reemplazar por opiniones reales de clientes (con su permiso).
-  opiniones: [
-    { nombre: 'Cliente de ejemplo 1', estrellas: 5, texto: 'Comida casera, buena sazón y buena porción.' },
-    { nombre: 'Cliente de ejemplo 2', estrellas: 5, texto: 'El menú de S/ 14 rinde y llega rápido.' },
-    { nombre: 'Cliente de ejemplo 3', estrellas: 4, texto: 'Buen precio y atención amable.' }
-  ],
+  // Solo opiniones reales de clientes, con su permiso. Con la lista vacía no se
+  // muestra la sección. Para añadir una, escribe dentro de los corchetes:
+  //   { nombre: 'Nombre del cliente', estrellas: 5, texto: 'Lo que dijo, tal cual' }
+  opiniones: [],
 
   // ---------------------------------------------------------------- SEO (Google)
   seo: {

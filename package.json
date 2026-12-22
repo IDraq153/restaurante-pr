@@ -19,6 +19,9 @@
     "db:dump": "npx dbmate -d \"db/migrations\" -s \"db/schema.sql\" -e \"DB\" dump",
     "db:dumpdata": "node -e \"const { execSync } = require('child_process'); require('dotenv').config(); execSync('pg_dump --dbname=' + process.env.DB + ' --file=db/dump_complete.sql --clean --if-exists --inserts', { stdio: 'inherit' });\""
   },
+  "nodemonConfig": {
+    "ignore": ["datos/*", "public/*", "src/*"]
+  },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
     "@fortawesome/fontawesome-svg-core": "^7.3.1",

@@ -19,6 +19,10 @@
 .pn-txt { max-width: 100%; overflow-wrap: anywhere; }
 .pn-item--activo .pn-txt { text-decoration: underline; text-underline-offset: 3px; }
 
+.pn-largo { display: none; }
+.pn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pn-punto { position: absolute; top: 6px; left: calc(50% + 9px); width: 11px; height: 11px; border-radius: 50%; background: #B3261E; border: 2px solid #fff; }
+
 /* Escritorio: menú lateral */
 @media (min-width: 900px) {
   .pn-nav {
@@ -27,5 +31,7 @@
   }
   .pn-item { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 8px 12px; font-size: 1rem; border-radius: 6px; text-align: left; }
   .pn-ind { border-radius: 6px; }
+  .pn-largo { display: inline; }
+  .pn-punto { position: static; margin-left: auto; flex-shrink: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .pn-ind--listo { transition: opacity var(--mov-rapido) linear; } }

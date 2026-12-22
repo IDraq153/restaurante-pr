@@ -16,6 +16,13 @@
     <a href="/">Ver la página</a>
   </header>
 
+<% if (!datosJson) { %>
+  <main class="contenido">
+    <h1>Todavía no publicaste el menú de hoy</h1>
+    <p class="ayuda">Publica primero los platos de hoy. Después vuelve aquí para descargar la imagen.</p>
+    <p><a class="boton-enlace" href="/enterprises/menu">Publicar el menú de hoy</a></p>
+  </main>
+<% } else { %>
   <main class="contenido">
     <h1>Menú de hoy para compartir</h1>
     <p class="ayuda">Descarga la imagen y súbela a tu estado de WhatsApp, o compártela directo. Se arma sola con el menú de hoy.</p>
@@ -39,5 +46,6 @@
 
   <script type="application/json" id="datos-menu"><%- datosJson %></script>
   <script src="/assets/js/compartir-menu.js"></script>
+<% } %>
 </body>
 </html>

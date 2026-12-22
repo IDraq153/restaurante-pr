@@ -26,3 +26,4 @@ export { default as TextoFundido } from './TextoFundido';
 export { default as useDestello } from './useDestello';
 export { default as useDespliegue } from './useDespliegue';
 export { useAnimarLista, ItemAnimado } from './ListaAnimada';
+export { default as useCambiosSinGuardar } from './useCambiosSinGuardar';

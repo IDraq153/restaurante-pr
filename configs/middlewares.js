@@ -1,14 +1,14 @@
 // configs/middlewares.js
 
 import { hasRole } from '../configs/helpers.js';
-import restaurante from './restaurante.js';
+import { restauranteActual } from './datos_restaurante.js';
 
 /**
  * Middleware para manejar errores 404
  * Si es una petición API (empieza con /api) devuelve JSON
  * Si es una petición web normal devuelve la vista 404
  */
-export function notFoundHandler(req, res) {
+export async function notFoundHandler(req, res) {
   // Verificar si es una petición a la API
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({
@@ -22,7 +22,7 @@ export function notFoundHandler(req, res) {
   // Para peticiones no-API (y solo GET) renderizar vista 404
   if (req.method === 'GET') {
     return res.status(404).render('404', {
-      r: restaurante,
+      r: await restauranteActual(),
       title: 'Página no encontrada',
       message: 'La página que buscas no existe.'
     });
@@ -41,7 +41,7 @@ export function notFoundHandler(req, res) {
  * Middleware para manejo de errores generales
  * (Opcional - puedes expandirlo según necesites)
  */
-export function errorHandler(err, req, res, next) {
+export async function errorHandler(err, req, res, next) {
   console.error('Error:', err.stack || err);
   
   // Determinar si es una petición API
@@ -60,14 +60,14 @@ export function errorHandler(err, req, res, next) {
   
   // Para peticiones web
   res.status(statusCode).render('error', {
-    r: restaurante,
+    r: await restauranteActual(),
     title: 'Error',
     message: err.message || 'Ha ocurrido un error inesperado.',
     statusCode: statusCode
   });
 }
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   // Verificar si es una petición API
   const isApiRequest = req.path.startsWith('/api/');
   
@@ -97,7 +97,7 @@ export function requireAuth(req, res, next) {
   
   // Para peticiones GET no-API, mostrar vista 401
   return res.status(401).render('401', {
-    r: restaurante,
+    r: await restauranteActual(),
     title: 'Acceso no autorizado',
     message: 'Debes iniciar sesión para acceder a esta página.',
     statusCode: 401
@@ -159,7 +159,7 @@ export function redirecionarSiLogueado(req, res, next) {
 
 // Verificar que el usuario tenga el rol autorizado
 export function requireRole(rolePermitido) {
- return (req, res, next) => {
+ return async (req, res, next) => {
   // Verificar si existe una sesión autenticada
   const isAuthenticated = req.session && req.session.correo && req.session.role;
 
@@ -175,7 +175,7 @@ export function requireRole(rolePermitido) {
   // Si el rol no corresponde, error
   if (req.session.role !== rolePermitido){
     return res.status(401).render('401_RequireRol',{
-      r: restaurante,
+      r: await restauranteActual(),
       title: 'Acceso no autorizado',
       message: `Debes tener el rol de ${printRole}`,
       statusCode: 401,

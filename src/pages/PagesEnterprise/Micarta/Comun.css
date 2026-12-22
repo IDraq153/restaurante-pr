@@ -1,0 +1,7 @@
+.com-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.com-esq { animation: ui-fade-in var(--mov-normal) 250ms var(--ease-entrar) both; }
+.com-esq-fila { height: 60px; margin-bottom: 10px; border-radius: 6px; background: #EDEDE9; }
+.com-error { padding: 16px; border: 1px solid #B3261E; border-radius: 6px; background: #FCEEEE; }
+.com-error p { margin: 0 0 12px; color: #8F1D17; font-weight: 700; }
+.com-deshacer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; padding: 8px 10px 8px 14px; border: 1px solid #8A8A84; border-radius: 6px; background: #F5F5F2; font-weight: 700; }
+.com-deshacer span { min-width: 0; overflow-wrap: anywhere; }

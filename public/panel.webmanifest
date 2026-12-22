@@ -1,0 +1,15 @@
+{
+  "name": "Panel del restaurante",
+  "short_name": "Panel",
+  "start_url": "/enterprises/menu",
+  "scope": "/enterprises",
+  "display": "standalone",
+  "lang": "es",
+  "background_color": "#22382E",
+  "theme_color": "#22382E",
+  "icons": [
+    { "src": "/assets/img/panel/icono-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/assets/img/panel/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/img/panel/icono-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

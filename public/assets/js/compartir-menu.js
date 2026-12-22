@@ -178,6 +178,9 @@
     var yB = lista(e.segundos, x0 + colW + gap, y, colW, tamItem, dibujar);
     y = Math.max(yA, yB) + 14 * k;
 
+    // Sin platos extras disponibles no se dibuja esa parte
+    if (!menu.extras.platos.length) return y;
+
     // --- separador
     y += 18 * k;
     if (dibujar) lineaDiscontinua(x0, x0 + ancho, y);
@@ -311,7 +314,7 @@
     return 'Menú de hoy, ' + datos.fechaTexto + ', en ' + datos.nombre + '. ' +
       'Menú Ejecutivo ' + precioTexto(e.precio) + '. Entradas: ' + e.entradas.join(', ') +
       '. Segundos: ' + e.segundos.join(', ') + '. ' +
-      'Platos Extras ' + precioTexto(x.precio) + ': ' + x.platos.join(', ') + '. ' +
+      (x.platos.length ? 'Platos Extras ' + precioTexto(x.precio) + ': ' + x.platos.join(', ') + '. ' : '') +
       'Pide por WhatsApp ' + datos.whatsapp + '. ' + datos.direccion + '.';
   }
 

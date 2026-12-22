@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { leer } from '../api/almacen';
+import { leer, guardar } from '../api/almacen';
+import { pedir } from '../api/cliente';
+import { obtenerMenu } from '../api/menu';
 import './PanelNav.css';
 
 const Svg = ({ children }) => (
@@ -9,7 +11,7 @@ const Svg = ({ children }) => (
 );
 
 const SECCIONES = [
-  { label: 'Menú de hoy', path: '/enterprises/menu',
+  { label: 'Menú', largo: ' de hoy', path: '/enterprises/menu',
     icono: <Svg><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></Svg> },
   { label: 'Carta', path: '/enterprises/Micarta',
     icono: <Svg><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5M9 8h6" /></Svg> },
@@ -21,24 +23,25 @@ const SECCIONES = [
     icono: <Svg><path d="M3 10l2-6h14l2 6" /><path d="M4 10v10h16V10" /><path d="M10 20v-5h4v5" /></Svg> },
 ];
 
-function nombreLocal() {
-  // TODO: unificar con los datos del local cuando exista el backend.
-  const d = leer('local', null) || leer('perfil', null);
-  return (d && typeof d.nombre === 'string' && d.nombre.trim()) || 'Casa Madero';
-}
-
 // Barra superior: nombre del restaurante + enlace a la página pública
 export function PanelCabecera() {
-  const [nombre, setNombre] = useState(nombreLocal);
+  const [nombre, setNombre] = useState(() => leer('nombre-local', ''));
   useEffect(() => {
-    const act = () => setNombre(nombreLocal());
-    window.addEventListener('almacen', act);
-    return () => window.removeEventListener('almacen', act);
+    const usar = (local) => {
+      const n = local?.nombre?.trim();
+      if (!n) return;
+      setNombre(n);
+      guardar('nombre-local', n);
+    };
+    const alGuardar = (e) => usar(e.detail);
+    window.addEventListener('local-guardado', alGuardar);
+    pedir('local').then(usar).catch(() => {});
+    return () => window.removeEventListener('local-guardado', alGuardar);
   }, []);
   // TODO: volver a poner "Cerrar sesión" (POST /enterprises/logout) cuando haya login.
   return (
     <div className="pn-cab">
-      <span className="pn-cab-titulo">{nombre}</span>
+      <span className="pn-cab-titulo">{nombre || 'Mi restaurante'}</span>
       <a className="pn-ver" href="/" target="_blank" rel="noopener noreferrer">Ver mi página</a>
     </div>
   );
@@ -53,11 +56,29 @@ function indiceActivo(pathname) {
   return p.startsWith('/enterprises/nuevoproducto') ? 1 : -1;
 }
 
+// true solo cuando el servidor confirma que hoy todavía no hay menú publicado.
+function useSinPublicar() {
+  const [sin, setSin] = useState(false);
+  useEffect(() => {
+    const oir = (e) => setSin(!e.detail?.hoy);
+    const consultar = () => { if (document.visibilityState === 'visible') obtenerMenu().catch(() => {}); };
+    window.addEventListener('menu-actualizado', oir);
+    document.addEventListener('visibilitychange', consultar);
+    consultar();
+    return () => {
+      window.removeEventListener('menu-actualizado', oir);
+      document.removeEventListener('visibilitychange', consultar);
+    };
+  }, []);
+  return sin;
+}
+
 // Menú lateral en escritorio; barra inferior fija en celular.
 // El indicador amarillo se DESLIZA hasta la pestaña activa (solo transform).
 export default function PanelNav() {
   const { pathname } = useLocation();
   const activo = indiceActivo(pathname);
+  const sinPublicar = useSinPublicar();
   const nav = useRef(null);
   const [ind, setInd] = useState(null); // { x, y, w, h }
   const [listo, setListo] = useState(false);
@@ -99,7 +120,13 @@ export default function PanelNav() {
           className={() => (i === activo ? 'pn-item pn-item--activo' : 'pn-item')}
         >
           {s.icono}
-          <span className="pn-txt">{s.label}</span>
+          <span className="pn-txt">{s.label}{s.largo && <span className="pn-largo">{s.largo}</span>}</span>
+          {i === 0 && sinPublicar && (
+            <>
+              <span className="pn-punto" aria-hidden="true" />
+              <span className="pn-sr">, hoy aún no está publicado</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>

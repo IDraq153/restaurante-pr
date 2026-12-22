@@ -1,90 +1,163 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Boton, Interruptor, Aviso, Encabezado, Desplegable, Confirmar, TextoFundido } from '../../../ui';
-import { obtenerMenuDelDia, guardarMenuDelDia } from '../../../api/menu';
-import { obtenerCarta, alternarAgotado, reponerCarta } from '../../../api/carta-local';
+import { obtenerMenu, marcarAgotadoMenu } from '../../../api/menu';
+import { pedir } from '../../../api/cliente';
 import './Agotados.css';
 
-// Lista de platos del menú de hoy: [{ grupo, clave, indice, nombre, agotado }]
-function platosDelMenu(menu) {
-  if (!menu) return [];
-  const sec = (titulo, ruta, lista) => (lista || []).map((p, i) => ({ titulo, ruta, indice: i, nombre: p.nombre, agotado: !!p.agotado }));
-  return [
-    ...sec('Entradas', ['ejecutivo', 'entradas'], menu.ejecutivo?.entradas),
-    ...sec('Segundos', ['ejecutivo', 'segundos'], menu.ejecutivo?.segundos),
-    ...sec('Platos extras', ['extras', 'platos'], menu.extras?.platos),
-  ];
-}
+const LISTAS = [['ejecutivo', 'entradas', 'Entradas'], ['ejecutivo', 'segundos', 'Segundos'], ['extras', 'platos', 'Platos extras']];
+const normalizar = (t) => String(t).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
-function Fila ({ nombre, agotado, onCambio }) {
-  return (
-  <li className={`ag-fila${agotado ? ' ag-fila--no' : ''}`}>
-    <span className="ag-nombre">{nombre}</span>
-    <Interruptor activo={!agotado} onCambio={onCambio} etiqueta={nombre} />
-  </li>
-);
+// Menú y carta -> filas [{ clave, grupo, sub, nombre, agotado, ... }]
+function filasDe(menu, carta) {
+  const delMenu = !menu ? [] : LISTAS.flatMap(([g, l, sub]) => (menu[g]?.[l] || []).map((p, i) => ({
+    clave: `m-${l}-${i}-${p.nombre}`, grupo: 'menu', g, lista: l, sub, nombre: p.nombre, agotado: !!p.agotado,
+  })));
+  const deCarta = carta.flatMap((c) => c.productos.map((p) => ({
+    clave: `c-${p.id}`, grupo: 'carta', id: p.id, sub: c.nombre, nombre: p.nombre, agotado: !!p.agotado,
+  })));
+  return [...delMenu, ...deCarta];
 }
 
 export default function Agotados() {
-  const [menu, setMenu] = useState(null);
-  const [carta, setCarta] = useState(() => obtenerCarta());
-  const [cargando, setCargando] = useState(true);
+  const [datos, setDatos] = useState(null); // { menu, carta }
+  const [errorCarga, setErrorCarga] = useState('');
+  const [buscar, setBuscar] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const [aviso, setAviso] = useState({ texto: '', tipo: 'ok' });
   const cerrar = useCallback(() => setAviso({ texto: '', tipo: 'ok' }), []);
+  const pendientes = useRef(0);
+  const turno = useRef(0);       // cambia con cada toque: descarta lecturas viejas
+  const cola = useRef(Promise.resolve());
+  const ultimos = useRef({});    // último toque de cada plato
 
-  useEffect(() => {
-    obtenerMenuDelDia().then((m) => setMenu(m)).catch(() => setMenu(null)).finally(() => setCargando(false));
+  const cargar = useCallback(async () => {
+    setErrorCarga('');
+    const antes = turno.current;
+    try {
+      const [menu, carta] = await Promise.all([obtenerMenu(), pedir('carta')]);
+      if (antes === turno.current && !pendientes.current) setDatos({ menu: menu.hoy, carta });
+    } catch (e) {
+      setErrorCarga(e.message);
+    }
   }, []);
 
-  const hayMenu = !!menu && platosDelMenu(menu).length > 0;
-  const delMenu = platosDelMenu(menu);
-  const productos = carta.flatMap((c) => c.productos);
-  const agotados = delMenu.filter((p) => p.agotado).length + productos.filter((p) => p.agotado).length;
+  useEffect(() => {
+    cargar();
+    const volver = () => { if (document.visibilityState === 'visible') cargar(); };
+    document.addEventListener('visibilitychange', volver);
+    return () => document.removeEventListener('visibilitychange', volver);
+  }, [cargar]);
 
-  const alternarMenu = async (plato) => {
-    const [a, b] = plato.ruta;
-    const nuevo = {
-      ...menu,
-      [a]: { ...menu[a], [b]: menu[a][b].map((p, i) => (i === plato.indice ? { ...p, agotado: !p.agotado } : p)) },
-    };
-    setMenu(nuevo);
-    try { await guardarMenuDelDia(nuevo); setAviso({ texto: 'Guardado', tipo: 'ok' }); }
-    catch (e) { setMenu(menu); setAviso({ texto: e.message, tipo: 'error' }); }
+  const pintar = (f, agotado) => setDatos((d) => (f.grupo === 'menu'
+    ? { ...d, menu: { ...d.menu, [f.g]: { ...d.menu[f.g], [f.lista]: d.menu[f.g][f.lista].map((p) => (p.nombre === f.nombre ? { ...p, agotado } : p)) } } }
+    : { ...d, carta: d.carta.map((c) => ({ ...c, productos: c.productos.map((p) => (p.id === f.id ? { ...p, agotado } : p)) })) }));
+
+  // Cambia en pantalla al instante y guarda; si falla, vuelve como estaba.
+  const marcar = async (f, agotado) => {
+    turno.current += 1;
+    pendientes.current += 1;
+    const mio = turno.current;
+    ultimos.current[f.clave] = mio;
+    pintar(f, agotado);
+    const enviar = () => (f.grupo === 'menu'
+      ? marcarAgotadoMenu(f.lista, f.nombre, agotado)
+      : pedir('carta/agotado', { metodo: 'PATCH', cuerpo: { id: f.id, agotado } }));
+    const tarea = cola.current.then(enviar);
+    cola.current = tarea.catch(() => {});
+    try {
+      await tarea;
+      return true;
+    } catch (e) {
+      if (ultimos.current[f.clave] === mio) pintar(f, !agotado);
+      setAviso({ texto: `No se guardó ${f.nombre}. ${e.message}`, tipo: 'error' });
+      return false;
+    } finally {
+      pendientes.current -= 1;
+    }
   };
 
-  const alternarCarta = (id) => {
-    const r = alternarAgotado(id);
-    setCarta(r.carta);
-    setAviso(r.ok ? { texto: 'Guardado', tipo: 'ok' } : { texto: r.error, tipo: 'error' });
+  const tocar = async (f, agotado) => {
+    if (await marcar(f, agotado)) setAviso({ texto: agotado ? `${f.nombre}: agotado` : `${f.nombre}: disponible`, tipo: 'ok' });
   };
+
+  const filas = datos ? filasDe(datos.menu, datos.carta) : [];
+  const agotadas = filas.filter((f) => f.agotado);
 
   const reponerTodo = async () => {
     setConfirmar(false);
-    const r = reponerCarta();
-    setCarta(r.carta);
-    let ok = r.ok;
-    if (hayMenu) {
-      const limpio = { ...menu };
-      ['ejecutivo', 'extras'].forEach((k) => {
-        const g = { ...limpio[k] };
-        ['entradas', 'segundos', 'platos'].forEach((l) => { if (g[l]) g[l] = g[l].map((p) => ({ ...p, agotado: false })); });
-        limpio[k] = g;
-      });
-      try { await guardarMenuDelDia(limpio); setMenu(limpio); } catch { ok = false; }
-    }
-    setAviso(ok ? { texto: 'Todo está disponible otra vez', tipo: 'ok' } : { texto: 'No se pudo guardar. Intenta de nuevo.', tipo: 'error' });
+    const res = await Promise.all(agotadas.map((f) => marcar(f, false)));
+    if (res.every(Boolean)) setAviso({ texto: 'Todo está disponible otra vez', tipo: 'ok' });
   };
 
-  const textoResumen = agotados === 0 ? 'Todo disponible' : agotados === 1 ? '1 plato agotado' : `${agotados} platos agotados`;
+  const q = normalizar(buscar);
+  const visibles = q ? filas.filter((f) => normalizar(f.nombre).includes(q)) : filas;
+  const textoResumen = agotadas.length === 0 ? 'Todo disponible' : agotadas.length === 1 ? '1 plato agotado' : `${agotadas.length} platos agotados`;
+
+  const grupo = (tipo) => {
+    const propias = visibles.filter((f) => f.grupo === tipo);
+    const subs = [...new Set(propias.map((f) => f.sub))];
+    return subs.map((sub) => (
+      <section key={sub}>
+        <h3 className="ag-sub">{sub}</h3>
+        <ul className="ag-lista">
+          {propias.filter((f) => f.sub === sub).map((f) => (
+            <li key={f.clave} className={`ag-fila${f.agotado ? ' ag-fila--no' : ''}`}>
+              <span className="ag-nombre">{f.nombre}</span>
+              <Interruptor activo={!f.agotado} onCambio={(disp) => tocar(f, !disp)} etiqueta={`${f.nombre}: disponible`} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    ));
+  };
+
+  const hayMenu = filas.some((f) => f.grupo === 'menu');
 
   return (
     <main className="ag-pantalla">
-      <Encabezado titulo="Agotados" frase="Toca el interruptor de lo que se acabó." />
-      <div className="ag-resumen">
-        <strong className="ag-resumen-texto" role="status"><TextoFundido>{textoResumen}</TextoFundido></strong>
-        <Desplegable abierto={agotados > 0}><Boton variante="secundario" onClick={() => setConfirmar(true)}>Reponer todo</Boton></Desplegable>
-      </div>
+      <Encabezado titulo="Agotados" frase="Toca lo que se acabó. Tus clientes lo verán como agotado en la página." />
+
+      {!datos ? (
+        errorCarga ? (
+          <div className="ag-vacio-caja" role="alert">
+            <p>No pudimos abrir tus platos. {errorCarga}</p>
+            <Boton onClick={cargar}>Intentar otra vez</Boton>
+          </div>
+        ) : (
+          <div className="ag-esqueleto" role="status">
+            <span className="ag-sr">Cargando tus platos</span>
+            {[1, 2, 3, 4, 5, 6].map((n) => <span key={n} aria-hidden="true" />)}
+          </div>
+        )
+      ) : (
+        <>
+          <div className="ag-resumen">
+            <strong className="ag-resumen-texto" role="status"><TextoFundido>{textoResumen}</TextoFundido></strong>
+            <Desplegable abierto={agotadas.length > 0}><Boton variante="secundario" onClick={() => setConfirmar(true)}>Reponer todo</Boton></Desplegable>
+          </div>
+          {filas.length > 10 && (
+            <input
+              type="search" className="ag-buscar" value={buscar} onChange={(e) => setBuscar(e.target.value)}
+              placeholder="Buscar un plato" aria-label="Buscar un plato"
+            />
+          )}
+
+          <h2 className="ag-grupo">Menú de hoy</h2>
+          {!hayMenu ? (
+            <div className="ag-vacio-caja">
+              <p>Aún no publicas el menú de hoy.</p>
+              <Link to="/enterprises/menu" className="ui-btn ui-btn--principal">Publicar el menú de hoy</Link>
+            </div>
+          ) : grupo('menu')}
+          {hayMenu && q && !visibles.some((f) => f.grupo === 'menu') && <p className="ag-vacio">Ningún plato del menú coincide.</p>}
+
+          <h2 className="ag-grupo">Carta</h2>
+          {!datos.carta.some((c) => c.productos.length) ? <p className="ag-vacio">Tu carta está vacía.</p> : grupo('carta')}
+          {q && !visibles.some((f) => f.grupo === 'carta') && <p className="ag-vacio">Ningún plato de la carta coincide.</p>}
+        </>
+      )}
+
       <Confirmar
         abierto={confirmar}
         titulo="¿Reponer todo?"
@@ -94,36 +167,7 @@ export default function Agotados() {
         onConfirmar={reponerTodo}
         onCancelar={() => setConfirmar(false)}
       />
-      <Aviso mensaje={aviso.texto} tipo={aviso.tipo} onCerrar={cerrar} />
-
-      <h2 className="ag-grupo">Menú de hoy</h2>
-      {cargando ? <p className="ag-vacio">Cargando...</p> : !hayMenu ? (
-        <div className="ag-vacio-caja">
-          <p>Aún no publicas el menú de hoy.</p>
-          <Link to="/enterprises/menu" className="ui-btn ui-btn--principal">Publicar el menú de hoy</Link>
-        </div>
-      ) : ['Entradas', 'Segundos', 'Platos extras'].map((t) => {
-        const lista = delMenu.filter((p) => p.titulo === t);
-        return lista.length === 0 ? null : (
-          <section key={t}>
-            <h3 className="ag-sub">{t}</h3>
-            <ul className="ag-lista">
-              {lista.map((p) => <Fila key={`${t}-${p.indice}`} nombre={p.nombre} agotado={p.agotado} onCambio={() => alternarMenu(p)} />)}
-            </ul>
-          </section>
-        );
-      })}
-
-      <h2 className="ag-grupo">Carta</h2>
-      {productos.length === 0 && <p className="ag-vacio">Tu carta está vacía.</p>}
-      {carta.filter((c) => c.productos.length).map((c) => (
-        <section key={c.id}>
-          <h3 className="ag-sub">{c.nombre}</h3>
-          <ul className="ag-lista">
-            {c.productos.map((p) => <Fila key={p.id} nombre={p.nombre} agotado={p.agotado} onCambio={() => alternarCarta(p.id)} />)}
-          </ul>
-        </section>
-      ))}
+      <div className="ag-aviso"><Aviso mensaje={aviso.texto} tipo={aviso.tipo} onCerrar={cerrar} /></div>
     </main>
   );
 }

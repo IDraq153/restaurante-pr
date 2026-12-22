@@ -1,32 +1,32 @@
 <% layout("layouts/website") %>
 <%
-  // r = configs/restaurante.js, estado = abierto ahora (calculado en el servidor, hora de Lima)
+  // r = lo guardado desde el panel (configs/datos_restaurante.js), estado = abierto ahora (hora de Lima)
+  // dia = { estado: 'hoy' | 'pendiente' | 'ejemplo', menu, actualizado }
   const wa = (t) => 'https://wa.me/' + r.whatsapp + '?text=' + encodeURIComponent(t);
-  const precio = (n) => 'S/' + (Number.isInteger(n) ? n : Number(n).toFixed(2));
-  const precioCarta = (n) => 'S/ ' + (Number.isInteger(n) ? n : Number(n).toFixed(2));
-  const m = r.menuDelDia;
+  const monto = (n) => Number.isInteger(n) ? n : Number(n).toFixed(2);
+  const precio = (n) => 'S/' + monto(n);
+  const precioCarta = (n) => 'S/ ' + monto(n);
+  const m = dia.menu;
   const hayRedes = r.redes.facebook || r.redes.instagram || r.redes.tiktok;
-  const telVisible = r.telefono.replace('+51', '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
-  // Fecha de hoy en Lima, ej. "viernes 18 de diciembre"
-  const fechaHoy = m.fecha || new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()).replace(',', '');
-  // "16:00" -> "4 pm"
-  const hora12 = (hhmm) => { const p = (hhmm || '').split(':'); const h = Number(p[0]); if (isNaN(h)) return hhmm; const mi = p[1] && p[1] !== '00' ? ':' + p[1] : ''; return ((h % 12) || 12) + mi + ' ' + (h >= 12 ? 'pm' : 'am'); };
-  let textoEstado = '';
-  if (estado && estado.abierto && estado.hoy) textoEstado = 'Abierto ahora, hasta las ' + hora12(estado.hoy.cierra);
-  else if (estado && estado.texto) textoEstado = estado.texto;
+  const horas = (d) => d.cerrado ? 'Cerrado' : hora12(d.abre) + ' a ' + hora12(d.cierra);
+  const textoEstado = estado && estado.texto ? estado.texto : '';
+  const plato = (p) => p.agotado ? '<li class="agotado"><s>' + escapar(p.nombre) + '</s> (agotado)</li>' : '<li>' + escapar(p.nombre) + '</li>';
+  const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 %>
 
 <div class="portada">
   <!-- Columna izquierda en escritorio: identidad, foto, estado y botones -->
   <section class="portada-info" id="inicio">
     <div class="identidad">
-      <img src="<%= r.logo %>" alt="Logo de <%= r.nombre %>" class="identidad-logo" width="72" height="72" onerror="this.style.display='none'">
+      <% if (r.logo) { %><img src="<%= r.logo %>" alt="Logo de <%= r.nombre %>" class="identidad-logo" width="72" height="72" onerror="this.remove()"><% } %>
       <h1 class="identidad-nombre"><%= r.nombre %></h1>
     </div>
-    <p class="identidad-eslogan"><%= r.eslogan %></p>
+    <% if (r.eslogan) { %><p class="identidad-eslogan"><%= r.eslogan %></p><% } %>
+    <% if (r.fotoPortada) { %>
     <div class="foto-local">
-      <img src="<%= r.fotoPortada %>" alt="Local de <%= r.nombre %>" onerror="this.remove()">
+      <img src="<%= r.fotoPortada %>" alt="Local de <%= r.nombre %>" onerror="this.parentNode.remove()">
     </div>
+    <% } %>
     <% if (textoEstado) { %>
       <p class="estado <%= estado.abierto ? 'abierto' : 'cerrado' %>" role="status"><span class="punto" aria-hidden="true"></span><%= textoEstado %></p>
     <% } %>
@@ -35,9 +35,11 @@
       <a class="btn btn-wa" href="<%= wa(r.mensajes.general) %>" target="_blank" rel="noopener">
         <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp
       </a>
+      <% if (r.telefono) { %>
       <a class="btn btn-llamar" href="tel:<%= r.telefono %>">
         <i class="fa-solid fa-phone" aria-hidden="true"></i> Llamar
       </a>
+      <% } %>
     </div>
   </section>
 
@@ -45,21 +47,30 @@
   <section class="portada-menu" id="menu" aria-labelledby="t-menu">
     <div class="pizarra">
       <h2 id="t-menu" class="pizarra-fecha">Hoy, <%= fechaHoy %></h2>
+      <% if (dia.actualizado) { %><p class="pizarra-hora">Actualizado a las <%= dia.actualizado %></p><% } %>
 
+      <% if (!m) { %>
+      <div class="pizarra-bloque">
+        <p class="pizarra-pendiente">Todavía no publicamos el menú de hoy</p>
+        <a class="btn btn-wa btn-ancho" href="<%= wa('Hola, ¿qué hay de menú hoy?') %>" target="_blank" rel="noopener">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Preguntar por el menú de hoy
+        </a>
+      </div>
+      <% } else { %>
       <div class="pizarra-bloque">
         <div class="pizarra-cab">
           <h3 class="rotulo">Menú ejecutivo</h3>
           <p class="etiqueta etiqueta-amarilla"><span class="visually-hidden">Precio </span><%= precio(m.ejecutivo.precio) %></p>
         </div>
-        <p class="pizarra-incluye"><%= m.ejecutivo.incluye %></p>
+        <% if (m.ejecutivo.incluye) { %><p class="pizarra-incluye"><%= m.ejecutivo.incluye %></p><% } %>
         <div class="pizarra-listas">
           <div>
             <h4>Entradas</h4>
-            <ul><% m.ejecutivo.entradas.forEach(function (e) { %><li><%= e %></li><% }) %></ul>
+            <ul><% m.ejecutivo.entradas.forEach(function (p) { %><%- plato(p) %><% }) %></ul>
           </div>
           <div>
             <h4>Segundos</h4>
-            <ul><% m.ejecutivo.segundos.forEach(function (e) { %><li><%= e %></li><% }) %></ul>
+            <ul><% m.ejecutivo.segundos.forEach(function (p) { %><%- plato(p) %><% }) %></ul>
           </div>
         </div>
         <a class="btn btn-wa btn-ancho" href="<%= wa(r.mensajes.menuEjecutivo) %>" target="_blank" rel="noopener">
@@ -67,60 +78,75 @@
         </a>
       </div>
 
+      <% if (m.extras.platos.length) { %>
       <div class="pizarra-bloque pizarra-extras">
         <div class="pizarra-cab">
           <h3 class="rotulo">Platos extras</h3>
           <p class="etiqueta etiqueta-fucsia"><span class="visually-hidden">Precio </span><%= precio(m.extras.precio) %></p>
         </div>
-        <p class="pizarra-incluye"><%= m.extras.incluye %></p>
-        <ul class="pizarra-lista-sola"><% m.extras.platos.forEach(function (e) { %><li><%= e %></li><% }) %></ul>
+        <% if (m.extras.incluye) { %><p class="pizarra-incluye"><%= m.extras.incluye %></p><% } %>
+        <ul class="pizarra-lista-sola"><% m.extras.platos.forEach(function (p) { %><%- plato(p) %><% }) %></ul>
         <a class="btn btn-wa btn-ancho" href="<%= wa(r.mensajes.platoExtra) %>" target="_blank" rel="noopener">
           <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Pedir un plato extra
         </a>
       </div>
+      <% } %>
+      <% } %>
     </div>
   </section>
 </div>
 
 <div class="resto">
 
+  <% if (carta.length) { %>
   <!-- CARTA FIJA -->
   <section class="bloque" id="carta" aria-labelledby="t-carta">
     <h2 id="t-carta">Carta</h2>
-    <% r.carta.forEach(function (cat, ci) { %>
+    <% carta.forEach(function (cat, ci) { %>
       <div class="carta-grupo">
-        <h3 class="carta-cat"><button type="button" class="plegador" aria-expanded="true" aria-controls="carta-<%= ci %>"><span><%= cat.categoria %></span><span class="chev" aria-hidden="true"></span></button></h3>
+        <h3 class="carta-cat"><button type="button" class="plegador" aria-expanded="true" aria-controls="carta-<%= ci %>"><span><%= cat.nombre %></span><span class="chev" aria-hidden="true"></span></button></h3>
         <div class="plegable" id="carta-<%= ci %>" data-abierto="true"><div class="plegable-in">
           <ul class="carta">
-            <% cat.items.forEach(function (it) { %>
-              <li><span class="carta-nombre"><%= it.nombre %></span><span class="carta-puntos" aria-hidden="true"></span><span class="carta-precio"><%= precioCarta(it.precio) %></span></li>
+            <% cat.productos.forEach(function (it) { %>
+              <li class="<%= it.agotado ? 'agotado' : '' %>">
+                <% if (it.foto) { %><img class="carta-foto" src="<%= it.foto %>" alt="" width="56" height="56" loading="lazy" onerror="this.remove()"><% } %>
+                <div class="carta-texto">
+                  <div class="carta-linea">
+                    <span class="carta-nombre"><% if (it.agotado) { %><s><%= it.nombre %></s><% } else { %><%= it.nombre %><% } %></span><span class="carta-puntos" aria-hidden="true"></span><span class="carta-precio"><%= it.agotado ? 'Agotado' : precioCarta(it.precio) %></span>
+                  </div>
+                  <% if (it.descripcion) { %><p class="carta-desc"><%= it.descripcion %></p><% } %>
+                </div>
+              </li>
             <% }) %>
           </ul>
         </div></div>
       </div>
     <% }) %>
   </section>
+  <% } %>
 
+  <% if (r.galeria.length) { %>
   <!-- GALERIA -->
   <section class="bloque" id="galeria" aria-labelledby="t-fotos">
     <h2 id="t-fotos">Nuestros platos</h2>
     <div class="tira" tabindex="0" role="group" aria-label="Fotos de platos, desliza para ver más">
-      <% (r.galeria && r.galeria.length ? r.galeria : [{}, {}, {}, {}]).forEach(function (f) { %>
+      <% r.galeria.forEach(function (f) { %>
         <div class="tira-foto">
-          <% if (f.src) { %><button type="button" class="tira-abrir" aria-haspopup="dialog" aria-label="Ver ampliada: <%= f.alt || 'Plato de ' + r.nombre %>"><img src="<%= f.src %>" alt="<%= f.alt || 'Plato de ' + r.nombre %>" loading="lazy" onerror="this.parentNode.remove()"></button><% } %>
+          <button type="button" class="tira-abrir" aria-haspopup="dialog" aria-label="Ver ampliada: <%= f.alt || 'Plato de ' + r.nombre %>"><img src="<%= f.src %>" alt="<%= f.alt || 'Plato de ' + r.nombre %>" loading="lazy" onerror="var t=this.closest('.tira'),s=t.closest('section');this.closest('.tira-foto').remove();if(!t.children.length)s.hidden=true"></button>
         </div>
       <% }) %>
     </div>
   </section>
+  <% } %>
 
-  <% if (r.delivery && r.delivery.activo) { %>
+  <% if (r.delivery.activo && (r.delivery.zonas.length || r.delivery.costo || r.delivery.tiempo)) { %>
   <!-- DELIVERY -->
   <section class="bloque" id="delivery" aria-labelledby="t-delivery">
     <h2 id="t-delivery">Delivery</h2>
     <dl class="datos">
-      <div><dt>Zonas</dt><dd><%= r.delivery.zonas.join(', ') %></dd></div>
-      <div><dt>Costo</dt><dd><%= r.delivery.costo %></dd></div>
-      <div><dt>Tiempo</dt><dd><%= r.delivery.tiempo %></dd></div>
+      <% if (r.delivery.zonas.length) { %><div><dt>Zonas</dt><dd><%= r.delivery.zonas.join(', ') %></dd></div><% } %>
+      <% if (r.delivery.costo) { %><div><dt>Costo</dt><dd><%= r.delivery.costo %></dd></div><% } %>
+      <% if (r.delivery.tiempo) { %><div><dt>Tiempo</dt><dd><%= r.delivery.tiempo %></dd></div><% } %>
     </dl>
   </section>
   <% } %>
@@ -144,10 +170,14 @@
   <!-- UBICACION -->
   <section class="bloque" id="ubicacion" aria-labelledby="t-ub">
     <h2 id="t-ub">Cómo llegar</h2>
-    <p class="busca">Busca esta fachada</p>
-    <div class="foto-fachada">
-      <img src="<%= r.fotoFachada %>" alt="Fachada de <%= r.nombre %>" loading="lazy" onerror="this.remove()">
+    <% if (r.fotoFachada) { %>
+    <div class="fachada">
+      <p class="busca">Busca esta fachada</p>
+      <div class="foto-fachada">
+        <img src="<%= r.fotoFachada %>" alt="Fachada de <%= r.nombre %>" loading="lazy" onerror="this.closest('.fachada').remove()">
+      </div>
     </div>
+    <% } %>
     <p class="direccion"><%= r.direccion %></p>
     <div class="mapa">
       <iframe src="<%= r.mapaEmbedUrl %>" title="Mapa de <%= r.nombre %>" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
@@ -160,7 +190,7 @@
     <h2 id="t-hor">Horario</h2>
     <% const dHoy = r.horario[estado.indiceHoy] || null; %>
     <div class="horario-bloque" id="horario-bloque">
-      <% if (dHoy) { %><p class="horario-hoy"><strong>Hoy, <%= dHoy.dia.toLowerCase() %>:</strong> <%= dHoy.cerrado ? 'Cerrado' : dHoy.abre + ' a ' + dHoy.cierra %></p><% } %>
+      <% if (dHoy) { %><p class="horario-hoy"><strong>Hoy, <%= dHoy.dia.toLowerCase() %>:</strong> <%= horas(dHoy) %></p><% } %>
       <button type="button" class="btn btn-llamar plegador-btn" aria-expanded="true" aria-controls="horario-panel" id="horario-btn"><span class="txt-cerrado">Ver horario de la semana</span><span class="txt-abierto">Ocultar horario</span><span class="chev" aria-hidden="true"></span></button>
       <div class="plegable horario-plegable" id="horario-panel" data-abierto="true" data-movil-cerrado><div class="plegable-in">
     <table class="horario">
@@ -169,7 +199,7 @@
         <% r.horario.forEach(function (d, i) { %>
           <tr class="<%= i === estado.indiceHoy ? 'hoy' : '' %>">
             <th scope="row"><%= d.dia %><% if (i === estado.indiceHoy) { %> (hoy)<% } %></th>
-            <td><%= d.cerrado ? 'Cerrado' : d.abre + ' a ' + d.cierra %></td>
+            <td><%= horas(d) %></td>
           </tr>
         <% }) %>
       </tbody>
@@ -198,7 +228,9 @@
   <a class="btn btn-wa" href="<%= wa(r.mensajes.general) %>" target="_blank" rel="noopener">
     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp
   </a>
-  <a class="btn btn-llamar" href="tel:<%= r.telefono %>" aria-label="Llamar al <%= telVisible %>">
+  <% if (r.telefono) { %>
+  <a class="btn btn-llamar" href="tel:<%= r.telefono %>" aria-label="Llamar al <%= r.telefonoVisible %>">
     <i class="fa-solid fa-phone" aria-hidden="true"></i> Llamar
   </a>
+  <% } %>
 </div>

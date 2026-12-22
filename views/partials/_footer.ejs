@@ -6,11 +6,8 @@
   <div class="columna">
     <p class="pie-nombre"><%= R.nombre %></p>
     <p><%= R.direccion %></p>
-    <p><a href="tel:<%= R.telefono %>"><%= R.telefono.replace('+51', '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') %></a></p>
-    <p class="pie-horario">
-      <% const abiertos = R.horario.filter(function (d) { return !d.cerrado; }); %>
-      <% if (abiertos.length) { %>Atendemos <%= abiertos[0].dia.toLowerCase() %> a <%= abiertos[abiertos.length - 1].dia.toLowerCase() %>, de <%= abiertos[0].abre %> a <%= abiertos[0].cierra %>. <a href="#horario">Ver horario</a><% } %>
-    </p>
+    <% if (R.telefono) { %><p><a href="tel:<%= R.telefono %>"><%= R.telefonoVisible %></a></p><% } %>
+    <% if (R.resumenHorario) { %><p class="pie-horario">Atendemos <%= R.resumenHorario %>. <a href="/#horario">Ver horario</a></p><% } %>
     <% if (R.redes.facebook || R.redes.instagram || R.redes.tiktok) { %>
     <p class="pie-redes">
       <% if (R.redes.facebook) { %><a href="<%= R.redes.facebook %>" target="_blank" rel="noopener">Facebook</a><% } %>

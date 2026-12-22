@@ -1,15 +1,9 @@
-// src/api/menu.js
-// Menú del día. Por ahora vive en localStorage del navegador del dueño.
-// Forma de datos (igual que `menuDelDia` en configs/restaurante.js, pero cada
-// plato es un objeto { nombre, agotado } en vez de un string):
-//   { fecha: 'YYYY-MM-DD',
-//     ejecutivo: { precio, incluye, entradas: [{nombre, agotado}], segundos: [...] },
-//     extras:    { precio, incluye, platos:   [{nombre, agotado}] } }
-// Conversión para la portada (strings): platos.filter(p => !p.agotado).map(p => p.nombre)
-// (o mostrar el agotado tachado).
-
-const CLAVE_HOY = 'menu-del-dia';
-const CLAVE_ULTIMO = 'menu-del-dia-ultimo';
+// Menú del día. Lo publicado vive en el servidor (ver api/cliente.js).
+// El borrador sin publicar se queda en este celular (api/almacen.js, clave 'menu-borrador').
+//   Menu = { fecha, publicadoA, ejecutivo: { precio, incluye, entradas: [{nombre, agotado}], segundos },
+//            extras: { precio, incluye, platos } }
+// Cada respuesta emite window 'menu-actualizado' con detail { hoy } (lo usa la navegación).
+import { pedir } from './cliente';
 
 export function fechaLima(d = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(d); // YYYY-MM-DD
@@ -23,39 +17,32 @@ export function menuVacio() {
   };
 }
 
-function leer(clave) {
-  try {
-    const crudo = window.localStorage.getItem(clave);
-    return crudo ? JSON.parse(crudo) : null;
-  } catch {
-    return null;
-  }
+function avisar(hoy) {
+  window.dispatchEvent(new CustomEvent('menu-actualizado', { detail: { hoy } }));
 }
 
-function escribir(clave, valor) {
-  try {
-    window.localStorage.setItem(clave, JSON.stringify(valor));
-    return true;
-  } catch {
-    return false;
-  }
+// Todo va en fila: así un "publicar" nunca se cruza con un "agotado" que aún se está guardando.
+let cola = Promise.resolve();
+function enFila(tarea) {
+  const r = cola.then(tarea, tarea);
+  cola = r.catch(() => {});
+  return r;
 }
 
-// TODO backend: GET /api/v1/my-store/menu-del-dia
-export async function obtenerMenuDelDia() {
-  const guardado = leer(CLAVE_HOY);
-  return guardado && guardado.fecha === fechaLima() ? guardado : null;
-}
+export const obtenerMenu = () => enFila(async () => {
+  const datos = await pedir('menu');
+  avisar(datos.hoy);
+  return datos;
+});
 
-// TODO backend: PUT /api/v1/my-store/menu-del-dia
-export async function guardarMenuDelDia(menu) {
-  const final = { ...menu, fecha: fechaLima() };
-  const ok = escribir(CLAVE_HOY, final) && escribir(CLAVE_ULTIMO, final);
-  if (!ok) throw new Error('No se pudo guardar en este dispositivo.');
-  return final;
-}
+export const publicarMenu = (menu) => enFila(async () => {
+  const hoy = await pedir('menu', { metodo: 'PUT', cuerpo: { ejecutivo: menu.ejecutivo, extras: menu.extras } });
+  avisar(hoy);
+  return hoy;
+});
 
-// TODO backend: GET /api/v1/my-store/menu-del-dia?ultimo=1  (PUT /api/v1/my-store/menu-del-dia)
-export async function obtenerUltimoMenu() {
-  return leer(CLAVE_ULTIMO);
-}
+export const marcarAgotadoMenu = (lista, nombre, agotado) => enFila(async () => {
+  const hoy = await pedir('menu/agotado', { metodo: 'PATCH', cuerpo: { lista, nombre, agotado } });
+  avisar(hoy);
+  return hoy;
+});

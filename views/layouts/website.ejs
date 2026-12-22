@@ -11,15 +11,15 @@
       '@type': 'Restaurant',
       name: R.nombre,
       description: R.seo.descripcion,
-      image: R.fotoPortada,
+      image: R.fotoPortada || undefined,
       url: '/',
-      telephone: R.telefono,
+      telephone: R.telefono || '+' + R.whatsapp,
       servesCuisine: 'Peruana',
       priceRange: 'S/',
       address: {
         '@type': 'PostalAddress',
         streetAddress: R.direccion.split(',')[0],
-        addressLocality: 'La Victoria',
+        addressLocality: R.seo.distrito,
         addressRegion: R.seo.ciudad,
         addressCountry: 'PE'
       },
@@ -45,7 +45,7 @@
   <meta property="og:type" content="restaurant">
   <meta property="og:title" content="<%= pageTitle %>">
   <meta property="og:description" content="<%= pageDesc %>">
-  <% if (R) { %><meta property="og:image" content="<%= R.fotoPortada %>"><% } %>
+  <% if (R && R.fotoPortada) { %><meta property="og:image" content="<%= R.fotoPortada %>"><% } %>
   <meta property="og:locale" content="es_PE">
 
   <% if (ld) { %>

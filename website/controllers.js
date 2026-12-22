@@ -1,6 +1,9 @@
 // website/controllers.js
 import { authenticate } from '../admin/services/auth_services.js';
-import restaurante from '../configs/restaurante.js';
+import { leer } from '../configs/almacen_datos.js';
+import {
+  armarRestaurante, restauranteActual, menuDelDia, fechaLima, fechaTexto, hora12
+} from '../configs/datos_restaurante.js';
 
 const ZONA = 'America/Lima';
 const HORA_DIA = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
@@ -33,15 +36,15 @@ export function estadoAbierto(horario = []) {
 
   let texto;
   if (abierto) {
-    texto = `Abierto ahora, hasta las ${hoy.cierra}`;
+    texto = `Abierto ahora, hasta las ${hora12(hoy.cierra)}`;
   } else if (abre !== null && minutos < abre) {
-    texto = `Cerrado. Abre hoy a las ${hoy.abre}`;
+    texto = `Cerrado. Abre hoy a las ${hora12(hoy.abre)}`;
   } else {
     texto = 'Cerrado';
     for (let i = 1; i <= 7; i += 1) {
       const d = horario[(dia + i) % 7];
       if (d && !d.cerrado && aMinutos(d.abre) !== null) {
-        texto = `Cerrado. Abre ${i === 1 ? 'mañana' : `el ${d.dia.toLowerCase()}`} a las ${d.abre}`;
+        texto = `Cerrado. Abre ${i === 1 ? 'mañana' : `el ${d.dia.toLowerCase()}`} a las ${hora12(d.abre)}`;
         break;
       }
     }
@@ -50,7 +53,9 @@ export function estadoAbierto(horario = []) {
 }
 
 // Portada pública: no depende de la base de datos, nunca se cae por ella
-export function home(req, res) {
+export async function home(req, res) {
+  const datos = await leer();
+  const restaurante = armarRestaurante(datos);
   let estado;
   try {
     estado = estadoAbierto(restaurante.horario);
@@ -63,14 +68,18 @@ export function home(req, res) {
     title: restaurante.seo.titulo,
     currentPage: 'home',
     r: restaurante,
-    estado
+    estado,
+    carta: restaurante.carta,
+    dia: menuDelDia(datos),
+    fechaHoy: fechaTexto(),
+    hora12
   });
 }
 
-export function login(req, res) { 
+export async function login(req, res) {
   res.render('website/login', {
     title: 'Login',
-    r: restaurante,
+    r: await restauranteActual(),
     log_in_out: esta_logeado(req),
   });
 }
@@ -93,10 +102,10 @@ export function logout(req, res) {
 export async function ingresar(req, res) {
   const { correo, password } = req.body;
 
-  const renderError = (mensaje) =>
+  const renderError = async (mensaje) =>
     res.render('website/login', {
       title: 'Login',
-      r: restaurante,
+      r: await restauranteActual(),
       mensaje,
       error: mensaje,
       correoIngresado: correo,
@@ -147,8 +156,8 @@ function esta_logeado(req) {
   return b;
 }
 
-export const RecuperarContrasena = (req, res) => {
-  res.render('website/RecuperarContrasena', { r: restaurante });
+export const RecuperarContrasena = async (req, res) => {
+  res.render('website/RecuperarContrasena', { r: await restauranteActual() });
 };
 
 export function Home_Cerrar_ses(req, res) {
@@ -176,41 +185,25 @@ const jsonSeguro = (obj) =>
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 
-// Fecha de hoy en Lima: texto "viernes 18 de diciembre" e ISO "2026-12-18"
-const fechaHoyLima = () => {
-  const ahora = new Date();
-  const p = new Intl.DateTimeFormat('es-PE', {
-    timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long'
-  }).formatToParts(ahora);
-  const g = (t) => p.find((x) => x.type === t)?.value || '';
-  const texto = `${g('weekday')} ${g('day')} de ${g('month')}`.toLowerCase();
-  const iso = new Intl.DateTimeFormat('en-CA', {
-    timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit'
-  }).format(ahora);
-  return { texto, iso };
-};
-
 // Página para generar la imagen del menú de hoy (estado de WhatsApp / publicación)
-export function compartirMenu(req, res) {
-  // TODO: cuando el menú venga de la base de datos, reemplazar la lectura de
-  // configs/restaurante.js (restaurante.menuDelDia) por la consulta del menú de hoy.
-  const menu = restaurante.menuDelDia;
-  const digitos = String(restaurante.whatsapp || '').replace(/\D/g, '').slice(-9);
-  const whatsappTexto = digitos.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
-  const fecha = fechaHoyLima();
+export async function compartirMenu(req, res) {
+  const datos = await leer();
+  const r = armarRestaurante(datos);
+  const dia = menuDelDia(datos);
 
-  const datos = {
-    nombre: restaurante.nombre,
-    whatsapp: whatsappTexto,
-    direccion: restaurante.direccion,
-    fechaTexto: fecha.texto,
-    fechaIso: fecha.iso,
-    menu
-  };
+  // Sin menú de hoy no se arma imagen: saldría con platos de otro día
+  const datosJson = dia.menu ? jsonSeguro({
+    nombre: r.nombre,
+    whatsapp: r.whatsappVisible,
+    direccion: r.direccion,
+    fechaTexto: fechaTexto(),
+    fechaIso: fechaLima(),
+    menu: { ejecutivo: dia.menu.ejecutivo, extras: dia.menu.extras }
+  }) : '';
 
   return res.render('website/compartir', {
-    title: `Compartir menú de hoy | ${restaurante.nombre}`,
-    r: restaurante,
-    datosJson: jsonSeguro(datos)
+    title: `Compartir menú de hoy | ${r.nombre}`,
+    r,
+    datosJson
   });
 }

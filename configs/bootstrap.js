@@ -165,6 +165,19 @@ export default function bootstrap(app) {
     }
   });*/
 
+  // Errores al leer lo que envía el panel (foto muy pesada, datos cortados)
+  app.use('/api/v1/panel', (err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const grande = err.type === 'entity.too.large';
+    if (!grande && err.type !== 'entity.parse.failed') console.error('[panel]', err);
+    return res.status(err.status || 500).json({
+      success: false,
+      message: grande ? 'Eso pesa demasiado. Si es una foto, usa una de menos de 3 MB.' : 'No se entendió lo enviado. Recarga la página e intenta otra vez.',
+      data: null,
+      error: err.type || 'ERROR'
+    });
+  });
+
   // Middleware 404
   app.use(notFoundHandler);
 }

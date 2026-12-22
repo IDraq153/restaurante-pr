@@ -1,19 +1,23 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Encabezado } from '../../../ui';
-import { obtenerCarta, agregarProducto } from '../../../api/carta-local';
+import { obtenerCarta, guardarCarta, cambios, nuevoId } from '../../../api/carta-local';
 import FormularioProducto from './FormularioProducto';
+import { useCarga, Esqueleto, ErrorCarga } from './Comun';
 import './Micarta.css';
 
 // Mismo formulario de la carta, en modo "nuevo". Al guardar vuelve a Mi carta.
 export default function NuevoProducto() {
   const navigate = useNavigate();
-  const [carta] = useState(() => obtenerCarta());
+  const { datos: carta, error, reintentar } = useCarga(obtenerCarta);
   const volver = () => navigate('/enterprises/Micarta');
 
-  const guardar = async (datos) => {
-    const r = agregarProducto(datos.categoriaId, datos);
-    if (!r.ok) return r.error;
+  const guardar = async (datos, categoriaId) => {
+    try {
+      const fresca = await obtenerCarta();
+      await guardarCarta(cambios.ponerProducto(categoriaId, { id: nuevoId('p'), ...datos })(fresca));
+    } catch (e) {
+      return e.message;
+    }
     volver();
     return '';
   };
@@ -21,9 +25,11 @@ export default function NuevoProducto() {
   return (
     <main className="mc-pantalla">
       <Encabezado titulo="Producto nuevo" frase="Llena los datos y guarda. Volverás a tu carta." />
-      {carta.length === 0
+      {error && <ErrorCarga mensaje={error} onReintentar={reintentar} />}
+      {!error && !carta && <Esqueleto />}
+      {carta && (carta.length === 0
         ? <p className="mc-vacio">Primero crea una categoría en Mi carta.</p>
-        : <FormularioProducto carta={carta} textoGuardar="Guardar producto" inicial={{}} onGuardar={guardar} onCancelar={volver} />}
+        : <FormularioProducto carta={carta} textoGuardar="Guardar" inicial={{}} onGuardar={guardar} onCancelar={volver} />)}
     </main>
   );
 }
