@@ -50,4 +50,7 @@ Supabase Storage. Lo guardado en `datos/restaurante.json` no se copia solo a la 
 2. Ejecutar `npm run db:up` **antes** de publicar, con la dirección de la base en la variable `DB`.
 3. Crear la cuenta del administrador con `npm run crear-admin`.
 4. Para las fotos: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y un bucket público llamado `imagenes`.
-5. Confirmar los datos marcados como PENDIENTE en `configs/restaurante.js` y subir fotos reales.
+5. Con `DB_SSL=true`, pegar en `DB_SSL_CA` el certificado de la base (en Supabase: Database > Settings > SSL
+   Configuration) para comprobar que la conexión llega a la base verdadera. Sin él va cifrada, pero sin comprobar.
+6. `CORS_ORIGIN` se deja vacío. Solo hace falta si otra web usa la API: su dirección exacta, sin comodines.
+7. Confirmar los datos marcados como PENDIENTE en `configs/restaurante.js` y subir fotos reales.

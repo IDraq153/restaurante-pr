@@ -1,10 +1,9 @@
 import { Sequelize } from 'sequelize';
 import pg from 'pg'; // <-- Forzar la inclusión del paquete en el build de Vercel
 import dotenv from 'dotenv';
+import { sslBase } from './seguridad.js';
 
 dotenv.config();
-
-const isSSL = process.env.DB_SSL === 'true';
 
 const sequelize = new Sequelize(
   process.env.DB_NAME || 'postgres',
@@ -22,12 +21,7 @@ const sequelize = new Sequelize(
       acquire: 30000,
       idle: 3000
     },
-    dialectOptions: isSSL ? {
-      ssl: {
-        require: true,
-        rejectUnauthorized: false
-      }
-    } : {}
+    dialectOptions: sslBase()
   }
 );
 

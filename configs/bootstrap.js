@@ -16,6 +16,7 @@ import crypto from 'crypto';
 import websiteRoutes from '../website/routes.js';
 import adminRoutes from '../admin/configs/routes.js';
 import { notFoundHandler, viewFlash, viewEnv, viewSession, viewHelpers } from './middlewares.js';
+import { cabeceras, otrasWebs } from './seguridad.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,6 +28,9 @@ dotenv.config();
 const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
 
 export default function bootstrap(app) {
+  app.disable('x-powered-by');
+  app.use(cabeceras, otrasWebs);
+
   // Logs - solo en desarrollo o si está activado
   if (process.env.NODE_ENV !== 'production' || process.env.LOGGING === 'true') {
     app.use(morgan('dev'));
@@ -36,27 +40,6 @@ export default function bootstrap(app) {
   // 5 MB: las fotos de productos y logos viajan como data URL (máx. 3 MB de imagen)
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
-
-  // CORS middleware - Configurar para Vercel
-  app.use((req, res, next) => {
-    const allowedOrigins = process.env.CORS_ORIGIN 
-      ? process.env.CORS_ORIGIN.split(',') 
-      : ['https://*.vercel.app', 'http://localhost:4000', 'http://localhost:3000'];
-    
-    const origin = req.headers.origin;
-    if (allowedOrigins.includes('*') || (origin && allowedOrigins.some(allowed => origin.includes(allowed.replace('*', ''))))) {
-      res.header('Access-Control-Allow-Origin', origin || '*');
-    }
-    
-    res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-    res.header('Access-Control-Allow-Headers', 'Content-Type,Authorization');
-    res.header('Access-Control-Allow-Credentials', 'true');
-    
-    if (req.method === 'OPTIONS') {
-      return res.sendStatus(200);
-    }
-    next();
-  });
 
   // Configuración de sesiones - Adaptada para Vercel
   const sessionPath = isVercel 
